@@ -37,7 +37,7 @@ PDM_Drivers/can_manager.o: ../PDM_Drivers/can_manager.c \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h \
- C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/can_manager.h \
+ C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/can_manager.h \
  ../PDM_Drivers/pdm_config.h ../Core/Inc/can.h ../Core/Inc/main.h \
  ../PDM_Drivers/profet.h ../PDM_Drivers/adc_manager.h \
  ../PDM_Drivers/keypad_manager.h ../Core/Inc/gpio.h \
@@ -57,7 +57,8 @@ PDM_Drivers/can_manager.o: ../PDM_Drivers/can_manager.c \
  ../Middlewares/Third_Party/FreeRTOS/Source/include/semphr.h \
  ../Middlewares/Third_Party/FreeRTOS/Source/include/queue.h \
  ../Middlewares/Third_Party/FreeRTOS/Source/include/event_groups.h \
- ../Middlewares/Third_Party/FreeRTOS/Source/include/timers.h
+ ../Middlewares/Third_Party/FreeRTOS/Source/include/timers.h \
+ ../PDM_Drivers/can_node.h
 ../PDM_Drivers/can_manager.h:
 ../Core/Inc/main.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h:
@@ -97,7 +98,7 @@ PDM_Drivers/can_manager.o: ../PDM_Drivers/can_manager.c \
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h:
-C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/can_manager.h:
+C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/can_manager.h:
 ../PDM_Drivers/pdm_config.h:
 ../Core/Inc/can.h:
 ../Core/Inc/main.h:
@@ -122,3 +123,4 @@ C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/can_manager.h:
 ../Middlewares/Third_Party/FreeRTOS/Source/include/queue.h:
 ../Middlewares/Third_Party/FreeRTOS/Source/include/event_groups.h:
 ../Middlewares/Third_Party/FreeRTOS/Source/include/timers.h:
+../PDM_Drivers/can_node.h:

@@ -42,10 +42,13 @@ _Min_Heap_Size = 0x200; /* required amount of heap */
 _Min_Stack_Size = 0x400; /* required amount of stack */
 
 /* Memories definition */
+/* The firmware starts at 0x08020000 (sector 5): sectors 0-3 hold the bootloader.
+ * FLASH: one 128 KB slot minus the 32-byte trailer written by the bootloader.
+ * RAM:   the last 16 bytes are shared with the bootloader (boot_layout.h). */
 MEMORY
 {
-  RAM    (xrw)    : ORIGIN = 0x20000000,   LENGTH = 128K
-  FLASH    (rx)    : ORIGIN = 0x8000000,   LENGTH = 512K
+  RAM    (xrw)    : ORIGIN = 0x20000000,   LENGTH = 128K - 16
+  FLASH    (rx)    : ORIGIN = 0x8020000,   LENGTH = 128K - 32
 }
 
 /* Sections */
@@ -58,6 +61,14 @@ SECTIONS
     . = ALIGN(4);
     KEEP(*(.isr_vector)) /* Startup code */
     . = ALIGN(4);
+  } >FLASH
+
+  /* Identity card of the firmware (AppDesc_t in app_desc.c), always at
+   * ORIGIN + 0x200, right after the vector table: the bootloader and
+   * BusWrench read the version and the node ID from here. */
+  .app_desc ORIGIN(FLASH) + 0x200 :
+  {
+    KEEP(*(.app_desc))
   } >FLASH
 
   /* The program code and other data into "FLASH" Rom type memory */

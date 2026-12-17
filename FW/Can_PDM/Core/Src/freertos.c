@@ -32,6 +32,7 @@
 #include "can_manager.h"
 #include "watchdog.h"
 #include "io_expander.h"
+#include "can_node.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -220,7 +221,8 @@ void StartTelemetryTask(void const * argument)
         CAN_SendLowOutputs2Status();
         CAN_SendLow2OutputsFaults();
         Keypad_UpdateLEDs();
-
+        //BusWrench: answers, heartbeat
+        CanNode_Process();
         Watchdog_ReportAlive(WATCHDOG_TASK_TELEMETRY);
         osDelay(100);
     }
@@ -399,20 +401,27 @@ void StartCanLedTask(void const * argument)
 {
     for(;;)
     {
-        //CAN TX LED
-        if(canTxActivity)
+        //IDENTIFY from BusWrench: both CAN LEDs blink fast together for 4 s
+        if(CanNode_IsIdentifying())
         {
-            HAL_GPIO_TogglePin(PDM_LED_CAN_TX_GPIO_Port,PDM_LED_CAN_TX_Pin);
-            canTxActivity = false; //Reset tx activity
+            GPIO_PinState on = ((HAL_GetTick() / 125u) & 1u) ? GPIO_PIN_SET : GPIO_PIN_RESET;
+            HAL_GPIO_WritePin(PDM_LED_CAN_TX_GPIO_Port, PDM_LED_CAN_TX_Pin, on);
+            HAL_GPIO_WritePin(PDM_LED_CAN_RX_GPIO_Port, PDM_LED_CAN_RX_Pin, on);
+            canTxActivity = false;
+            canRxActivity = false;
+            osDelay(25);
+            continue;
         }
 
-        //CAN RX LED
+        //CAN TX LED: on for one cycle (25 ms) after a frame was sent, then off
+        HAL_GPIO_WritePin(PDM_LED_CAN_TX_GPIO_Port, PDM_LED_CAN_TX_Pin,
+                          canTxActivity ? GPIO_PIN_SET : GPIO_PIN_RESET);
+        canTxActivity = false; //Reset tx activity
 
-        if(canRxActivity)
-        {
-            HAL_GPIO_TogglePin(PDM_LED_CAN_RX_GPIO_Port,PDM_LED_CAN_RX_Pin);
-            canRxActivity = false; //Reset rx activity
-        }
+        //CAN RX LED: on for one cycle (25 ms) after a frame was received, then off
+        HAL_GPIO_WritePin(PDM_LED_CAN_RX_GPIO_Port, PDM_LED_CAN_RX_Pin,
+                          canRxActivity ? GPIO_PIN_SET : GPIO_PIN_RESET);
+        canRxActivity = false; //Reset rx activity
 
         osDelay(25);
     }

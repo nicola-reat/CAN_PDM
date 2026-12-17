@@ -36,8 +36,8 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h \
- C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/can_manager.h \
- C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/pdm_config.h \
+ C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/can_manager.h \
+ C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/pdm_config.h \
  ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h \
  ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h \
  ../Core/Inc/FreeRTOSConfig.h \
@@ -59,12 +59,13 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
  ../Core/Inc/i2c.h ../Core/Inc/iwdg.h ../USB_DEVICE/App/usb_device.h \
  ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc/usbd_def.h \
  ../USB_DEVICE/Target/usbd_conf.h ../Core/Inc/gpio.h \
- C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/keypad_manager.h \
- C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/profet.h \
- C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/adc_manager.h \
- C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/mcp9808.h \
- C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/io_expander.h \
- C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/watchdog.h
+ C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/keypad_manager.h \
+ C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/profet.h \
+ C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/adc_manager.h \
+ C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/mcp9808.h \
+ C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/io_expander.h \
+ C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/watchdog.h \
+ C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/boot_layout.h
 ../Core/Inc/main.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h:
 ../Core/Inc/stm32f4xx_hal_conf.h:
@@ -103,8 +104,8 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_usb.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_pcd_ex.h:
-C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/can_manager.h:
-C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/pdm_config.h:
+C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/can_manager.h:
+C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/pdm_config.h:
 ../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.h:
 ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h:
 ../Core/Inc/FreeRTOSConfig.h:
@@ -132,9 +133,10 @@ C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/pdm_config.h:
 ../Middlewares/ST/STM32_USB_Device_Library/Core/Inc/usbd_def.h:
 ../USB_DEVICE/Target/usbd_conf.h:
 ../Core/Inc/gpio.h:
-C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/keypad_manager.h:
-C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/profet.h:
-C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/adc_manager.h:
-C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/mcp9808.h:
-C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/io_expander.h:
-C:/Git/CAN_PDM/FW/Can_PDM/PDM_Drivers/watchdog.h:
+C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/keypad_manager.h:
+C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/profet.h:
+C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/adc_manager.h:
+C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/mcp9808.h:
+C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/io_expander.h:
+C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/watchdog.h:
+C:/Users/Reatn/Desktop/Progetti/CAN_PDM/FW/Can_PDM/PDM_Drivers/boot_layout.h:

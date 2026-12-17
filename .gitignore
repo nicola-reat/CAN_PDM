@@ -1,0 +1,9 @@
+# Build output of STM32CubeIDE: rebuilt at every build, not part of the sources
+
+# PDM firmware
+FW/Can_PDM/Debug/
+FW/Can_PDM/Release/
+
+# CAN bootloader
+FW/Can_PDM_Bootloader/Debug/
+FW/Can_PDM_Bootloader/Release/

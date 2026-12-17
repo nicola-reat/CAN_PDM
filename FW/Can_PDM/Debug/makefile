@@ -1,6 +1,6 @@
 ################################################################################
 # Automatically-generated file. Do not edit!
-# Toolchain: GNU Tools for STM32 (13.3.rel1)
+# Toolchain: GNU Tools for STM32 (14.3.rel1)
 ################################################################################
 
 -include ../makefile.init
@@ -61,6 +61,9 @@ default.size.stdout \
 OBJDUMP_LIST += \
 Can_PDM.list \
 
+OBJCOPY_BIN += \
+Can_PDM.bin \
+
 
 # All Target
 all: main-build
@@ -69,8 +72,8 @@ all: main-build
 main-build: Can_PDM.elf secondary-outputs
 
 # Tool invocations
-Can_PDM.elf Can_PDM.map: $(OBJS) $(USER_OBJS) C:\Git\CAN_PDM\FW\Can_PDM\STM32F446RETX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
-	arm-none-eabi-gcc -o "Can_PDM.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"C:\Git\CAN_PDM\FW\Can_PDM\STM32F446RETX_FLASH.ld" --specs=nosys.specs -Wl,-Map="Can_PDM.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
+Can_PDM.elf Can_PDM.map: $(OBJS) $(USER_OBJS) C:\Users\Reatn\Desktop\Progetti\CAN_PDM\FW\Can_PDM\STM32F446RETX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
+	arm-none-eabi-gcc -o "Can_PDM.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"C:\Users\Reatn\Desktop\Progetti\CAN_PDM\FW\Can_PDM\STM32F446RETX_FLASH.ld" --specs=nosys.specs -Wl,-Map="Can_PDM.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
 	@echo 'Finished building target: $@'
 	@echo ' '
 
@@ -84,12 +87,17 @@ Can_PDM.list: $(EXECUTABLES) makefile objects.list $(OPTIONAL_TOOL_DEPS)
 	@echo 'Finished building: $@'
 	@echo ' '
 
+Can_PDM.bin: $(EXECUTABLES) makefile objects.list $(OPTIONAL_TOOL_DEPS)
+	arm-none-eabi-objcopy  -O binary $(EXECUTABLES) "Can_PDM.bin"
+	@echo 'Finished building: $@'
+	@echo ' '
+
 # Other Targets
 clean:
-	-$(RM) Can_PDM.elf Can_PDM.list Can_PDM.map default.size.stdout
+	-$(RM) Can_PDM.bin Can_PDM.elf Can_PDM.list Can_PDM.map default.size.stdout
 	-@echo ' '
 
-secondary-outputs: $(SIZE_OUTPUT) $(OBJDUMP_LIST)
+secondary-outputs: $(SIZE_OUTPUT) $(OBJDUMP_LIST) $(OBJCOPY_BIN)
 
 fail-specified-linker-script-missing:
 	@echo 'Error: Cannot find the specified linker script. Check the linker settings in the build configuration.'

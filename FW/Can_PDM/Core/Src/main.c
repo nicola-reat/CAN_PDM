@@ -33,6 +33,7 @@
 #include "mcp9808.h"
 #include "io_expander.h"
 #include "watchdog.h"
+#include "boot_layout.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -76,7 +77,10 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-
+  //The firmware runs at 0x08020000 (after the bootloader): its interrupt
+  //table is there. Set it first, before any interrupt can start.
+  SCB->VTOR = APP_ADDR;
+  __DSB();
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/

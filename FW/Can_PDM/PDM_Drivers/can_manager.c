@@ -7,7 +7,7 @@
 #include "cmsis_os.h"
 #include "FreeRTOS.h"
 #include "task.h"
-
+#include "can_node.h"
 //Only one task at a time may use the CAN transmitter
 static osMutexId canTxMutexHandle;
 //For pdm heartbeat
@@ -179,6 +179,14 @@ void CAN_ProcessMessage(CAN_RxHeaderTypeDef *rxHeader,
      * STANDARD CAN FRAMES
      * ============================================================
      */
+
+    //BusWrench protocol (0x600 ... 0x7FF): only copied here, handled by can_node in a task
+   if(rxHeader->StdId >= 0x600 && rxHeader->StdId <= 0x7FF)
+   {
+	   CanNode_OnFrame(rxHeader->StdId, rxData, (uint8_t)rxHeader->DLC);
+	   return;
+   }
+
 
     if(rxHeader->StdId == CAN_ID_PDM_COMMAND)
     {
