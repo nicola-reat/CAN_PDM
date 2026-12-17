@@ -30,6 +30,7 @@
 #include "mcp9808.h"
 #include "keypad_manager.h"
 #include "can_manager.h"
+#include "watchdog.h"
 #include "io_expander.h"
 /* USER CODE END Includes */
 
@@ -54,6 +55,9 @@ osThreadId telemetryTaskHandle; //Task telemetry . Send via can Current etc.
 osThreadId powerManagerTaskHandle; //Task power manager for activate / deactivate infineon
 osThreadId canLedTaskHandle; //Task for can led
 osThreadId outputLedTaskHandle; //Task for o0utputs led
+
+//Only one task at a time may use the I2C bus (MCP9808, PCAL6524, FRAM)
+osMutexId i2cMutexHandle;
 /* USER CODE END Variables */
 osThreadId defaultTaskHandle;
 
@@ -99,6 +103,8 @@ void MX_FREERTOS_Init(void) {
 
   /* USER CODE BEGIN RTOS_MUTEX */
   /* add mutexes, ... */
+  osMutexDef(i2cMutex);
+  i2cMutexHandle = osMutexCreate(osMutex(i2cMutex));
   /* USER CODE END RTOS_MUTEX */
 
   /* USER CODE BEGIN RTOS_SEMAPHORES */
@@ -151,10 +157,11 @@ void StartDefaultTask(void const * argument)
   /* init code for USB_DEVICE */
   MX_USB_DEVICE_Init();
   /* USER CODE BEGIN StartDefaultTask */
-  /* Infinite loop */
+  /* Infinite loop: watchdog supervisor */
   for(;;)
   {
-    osDelay(1);
+    osDelay(WATCHDOG_CHECK_PERIOD_MS);
+    Watchdog_Supervise(); //Refresh the watchdog only if every critical task is running
   }
   /* USER CODE END StartDefaultTask */
 }
@@ -172,8 +179,14 @@ void StartAcquisitionTask(void const * argument)
 
         // Update PDM temperature
         float temperature;
+        HAL_StatusTypeDef tempStatus;
 
-        if (MCP9808_ReadTemperature(&temperature) == HAL_OK)
+        //The I2C bus is shared with the LED expander: take the lock only for the transfer
+        osMutexWait(i2cMutexHandle, osWaitForever);
+        tempStatus = MCP9808_ReadTemperature(&temperature);
+        osMutexRelease(i2cMutexHandle);
+
+        if (tempStatus == HAL_OK)
         {
             Pdm_Temp = temperature;
         }
@@ -185,6 +198,7 @@ void StartAcquisitionTask(void const * argument)
             Profet_CheckFaults(profetChannels[i]);
         }
 
+        Watchdog_ReportAlive(WATCHDOG_TASK_ACQUISITION);
         osDelay(10);
     }
 }
@@ -206,6 +220,8 @@ void StartTelemetryTask(void const * argument)
         CAN_SendLowOutputs2Status();
         CAN_SendLow2OutputsFaults();
         Keypad_UpdateLEDs();
+
+        Watchdog_ReportAlive(WATCHDOG_TASK_TELEMETRY);
         osDelay(100);
     }
 }
@@ -373,6 +389,7 @@ void StartPowerManagerTask(void const * argument)
             Profet_SetState(channel, channel->requestedState);
         }
 
+        Watchdog_ReportAlive(WATCHDOG_TASK_POWER);
         osDelay(100);
     }
 
@@ -406,7 +423,10 @@ void StartOutputLedTask(void const * argument)
   /* Infinite loop */
   for(;;)
   {
+	  //The I2C bus is shared with the temperature sensor: take the lock only for the transfer
+	  osMutexWait(i2cMutexHandle, osWaitForever);
 	  IOExpander_Update();
+	  osMutexRelease(i2cMutexHandle);
 	  osDelay(50);
   }
 }

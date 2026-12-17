@@ -23,6 +23,7 @@
 #include "can.h"
 #include "dma.h"
 #include "i2c.h"
+#include "iwdg.h"
 #include "usb_device.h"
 #include "gpio.h"
 
@@ -31,6 +32,7 @@
 #include "keypad_manager.h"
 #include "mcp9808.h"
 #include "io_expander.h"
+#include "watchdog.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -99,6 +101,7 @@ int main(void)
   MX_ADC1_Init();
   MX_CAN1_Init();
   MX_I2C1_Init();
+  MX_IWDG_Init();
   /* USER CODE BEGIN 2 */
   HAL_ADC_Start_DMA(&hadc1, (uint32_t*)adcRaw, 12);
   CAN_Manager_Init();
@@ -106,6 +109,8 @@ int main(void)
   IOExpander_Init();
   MCP9808_Init(MCP9808_UPPER_TEMP_LIMIT, MCP9808_CRITICAL_TEMP_LIMIT); //Init mcp9808 and set limit temp for alert led
 
+  //The watchdog is already running (MX_IWDG_Init): set it up for debugging and refresh it once
+  Watchdog_Init();
 
   /* USER CODE END 2 */
 
@@ -145,8 +150,9 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_LSI|RCC_OSCILLATORTYPE_HSE;
   RCC_OscInitStruct.HSEState = RCC_HSE_ON;
+  RCC_OscInitStruct.LSIState = RCC_LSI_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
   RCC_OscInitStruct.PLL.PLLM = 8;

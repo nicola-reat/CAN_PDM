@@ -6,6 +6,9 @@
 
 #include "profet.h"
 
+//The keypad has 15 keys (1..15): 0 means "this output has no key"
+#define KEYPAD_KEY_NONE   0
+
 typedef struct
 {
     uint8_t keyNumber;
@@ -24,10 +27,11 @@ typedef enum
     KEYPAD_LED_GREEN   		 = 0x02,
     KEYPAD_LED_BLUE    		 = 0x03,
     KEYPAD_LED_YELLOW  		 = 0x04,
-    KEYPAD_LED_MAGENTA  	 = 0x05,
-    KEYPAD_LED_CYAN    		 = 0x06,
+    KEYPAD_LED_CYAN          = 0x05,
+    KEYPAD_LED_MAGENTA       = 0x06,
     KEYPAD_LED_WHITE   		 = 0x07,
-	KEYPAD_LED_AMBER_ORANGE  = 0x08
+	KEYPAD_LED_AMBER_ORANGE  = 0x08,
+	KEYPAD_LED_YELLOW_GREEN  = 0x09
 
 } KeypadLedColor_t;
 

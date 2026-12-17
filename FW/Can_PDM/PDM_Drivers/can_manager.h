@@ -90,5 +90,9 @@ void CAN_SendLow1OutputsFaults(void);
 void CAN_SendLowOutputs2Status(void);
 void CAN_SendLow2OutputsFaults(void);
 
+//Transmit one frame: waits at most CAN_TX_TIMEOUT_MS for a free mailbox
+#define CAN_TX_TIMEOUT_MS   5
+HAL_StatusTypeDef CAN_Transmit(CAN_TxHeaderTypeDef *txHeader, uint8_t *txData);
+
 
 #endif

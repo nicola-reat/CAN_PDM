@@ -4,6 +4,12 @@
 #include "pdm_config.h"
 #include "keypad_manager.h"
 #include "gpio.h"
+#include "cmsis_os.h"
+#include "FreeRTOS.h"
+#include "task.h"
+
+//Only one task at a time may use the CAN transmitter
+static osMutexId canTxMutexHandle;
 //For pdm heartbeat
 static uint8_t aliveCounter = 0;
 //Led tx / rx
@@ -29,6 +35,10 @@ void CAN_Manager_Init(void)
 {
     CAN_FilterTypeDef canFilter;
 
+    //Create the transmit lock (allowed before the scheduler starts)
+    osMutexDef(canTxMutex);
+    canTxMutexHandle = osMutexCreate(osMutex(canTxMutex));
+
     /*
      * =========================================================================
      * FILTER CONFIGURATION
@@ -44,8 +54,76 @@ void CAN_Manager_Init(void)
     canFilter.FilterMaskIdLow = 0;
     canFilter.FilterActivation = ENABLE; //Enable filter
     HAL_CAN_ConfigFilter(&hcan1, &canFilter); //Configure CAN filter hardware
+
     HAL_CAN_Start(&hcan1); //Start CAN
     HAL_CAN_ActivateNotification(&hcan1,CAN_IT_RX_FIFO0_MSG_PENDING); //Enable RX FIFO0 interrupt - Interrupt triggers when new CAN message arrives
+}
+
+
+/*
+ * ============================================================================
+ * CAN_Transmit
+ * ============================================================================
+ *
+ * Sends one frame. Waits for a free TX mailbox at most CAN_TX_TIMEOUT_MS:
+ * if the bus does not accept frames (no other node, cable unplugged) the
+ * pending frames are aborted, so the caller never blocks and the next frame
+ * carries fresh data.
+ *
+ * Before the scheduler starts (Keypad_Init in main) no lock is taken and the
+ * wait is a plain busy loop.
+ */
+HAL_StatusTypeDef CAN_Transmit(CAN_TxHeaderTypeDef *txHeader, uint8_t *txData)
+{
+    HAL_StatusTypeDef status = HAL_TIMEOUT;
+    uint32_t txMailbox;
+    bool rtosRunning = (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING);
+
+    if(rtosRunning)
+    {
+        osMutexWait(canTxMutexHandle, osWaitForever);
+    }
+
+    uint32_t start = HAL_GetTick();
+    bool mailboxFree = false;
+
+    while(!mailboxFree)
+    {
+        mailboxFree = (HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) > 0);
+
+        if(!mailboxFree)
+        {
+            if((HAL_GetTick() - start) >= CAN_TX_TIMEOUT_MS)
+            {
+                break;
+            }
+            if(rtosRunning)
+            {
+                osDelay(1); //Let the other tasks run while waiting
+            }
+        }
+    }
+
+    if(mailboxFree)
+    {
+        status = HAL_CAN_AddTxMessage(&hcan1, txHeader, txData, &txMailbox);
+        if(status == HAL_OK)
+        {
+            canTxActivity = true; //TX LED
+        }
+    }
+    else
+    {
+        //Nobody is taking our frames: drop the old ones
+        HAL_CAN_AbortTxRequest(&hcan1, CAN_TX_MAILBOX0 | CAN_TX_MAILBOX1 | CAN_TX_MAILBOX2);
+    }
+
+    if(rtosRunning)
+    {
+        osMutexRelease(canTxMutexHandle);
+    }
+
+    return status;
 }
 
 
@@ -82,7 +160,10 @@ void CAN_ProcessMessage(CAN_RxHeaderTypeDef *rxHeader,
 
     if(rxHeader->IDE == CAN_ID_EXT)
     {
-        if(rxHeader->ExtId == 0x18EFFF21)
+        //Key contact message from the keypad: 04 1B 01 <key> <state> ...
+        if(rxHeader->ExtId == 0x18EFFF21 &&
+           rxHeader->DLC == 8 &&
+           rxData[0] == 0x04 && rxData[1] == 0x1B && rxData[2] == 0x01)
         {
             uint8_t keyNumber = rxData[3];
             bool pressed = rxData[4];
@@ -164,7 +245,6 @@ void CAN_ProcessMessage(CAN_RxHeaderTypeDef *rxHeader,
 void CAN_SendPDMStatus(){
 	CAN_TxHeaderTypeDef txHeader;
 	uint8_t txData[8];
-	uint32_t txMailbox;
 	txHeader.StdId = CAN_ID_PDM_STATUS; //Standard 11-bit ID
 	txHeader.IDE = CAN_ID_STD; //Standard frame (not extended)
 	txHeader.RTR = CAN_RTR_DATA; //Data frame
@@ -185,15 +265,11 @@ void CAN_SendPDMStatus(){
     txData[4] = batteryVoltage & 0xFF;
     txData[5] = (batteryVoltage >> 8) & 0xFF;
 
-    //Temperature
-    uint16_t PdmTemperature = (uint16_t)(Pdm_Temp * 100.0f); //Temperature x100
+    //Temperature, signed (the car can be below 0 deg C)
+    int16_t PdmTemperature = (int16_t)(Pdm_Temp * 100.0f); //Temperature x100
     txData[6] = PdmTemperature & 0xFF;
     txData[7] = (PdmTemperature >> 8) & 0xFF;
-    while(HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0); //wair for free TX mailbox
-    //Send message
-    HAL_CAN_AddTxMessage(&hcan1,&txHeader,txData,&txMailbox);
-    //Led TX
-    canTxActivity = true;
+    CAN_Transmit(&txHeader, txData);
 
 }
 
@@ -202,7 +278,6 @@ void CAN_SendHighOutputsStatus(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8];
-    uint32_t txMailbox;
     txHeader.StdId = CAN_ID_PDM_H_OUTPUTS;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
@@ -274,11 +349,7 @@ void CAN_SendHighOutputsStatus(void)
     txData[6] = (h3Current >> 8) & 0xFF;
     //Reserved
     txData[7] = 0;
-    while(HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0); //wair for free TX mailbox
-    //Send CAN message
-    HAL_CAN_AddTxMessage(&hcan1,&txHeader,txData,&txMailbox);
-    //Led TX
-    canTxActivity = true;
+    CAN_Transmit(&txHeader, txData);
 }
 
 ////Send via can high output fault status (type of fault)
@@ -286,7 +357,6 @@ void CAN_SendHighOutputsFaults(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8] = {0};
-    uint32_t txMailbox;
 
     txHeader.StdId = CAN_ID_PDM_H_FAULT_STATUS;
     txHeader.IDE = CAN_ID_STD;
@@ -298,11 +368,7 @@ void CAN_SendHighOutputsFaults(void)
     txData[1] = profet_H2.faultType;
     txData[2] = profet_H3.faultType;
 
-    while(HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0);
-
-    HAL_CAN_AddTxMessage(&hcan1,&txHeader,txData,&txMailbox);
-    //Led TX
-    canTxActivity = true;
+    CAN_Transmit(&txHeader, txData);
 }
 
 //Send via can medium output status (current, status fault)
@@ -310,7 +376,6 @@ void CAN_SendMediumOutputsStatus(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8];
-    uint32_t txMailbox;
     txHeader.StdId = CAN_ID_PDM_M_OUTPUTS;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
@@ -365,11 +430,7 @@ void CAN_SendMediumOutputsStatus(void)
     txData[5] = 0;
     txData[6] = 0;
     txData[7] = 0;
-    while(HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0); //wair for free TX mailbox
-    //Send message
-    HAL_CAN_AddTxMessage(&hcan1,&txHeader,txData,&txMailbox);
-    //Led TX
-    canTxActivity = true;
+    CAN_Transmit(&txHeader, txData);
 }
 
 ////Send via can medium output fault status (type of fault)
@@ -377,7 +438,6 @@ void CAN_SendMediumOutputsFaults(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8] = {0};
-    uint32_t txMailbox;
 
     txHeader.StdId = CAN_ID_PDM_M_FAULT_STATUS;
     txHeader.IDE = CAN_ID_STD;
@@ -388,11 +448,7 @@ void CAN_SendMediumOutputsFaults(void)
     txData[0] = profet_M1.faultType;
     txData[1] = profet_M2.faultType;
 
-    while(HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0);
-
-    HAL_CAN_AddTxMessage(&hcan1,&txHeader,txData,&txMailbox);
-    //Led TX
-    canTxActivity = true;
+    CAN_Transmit(&txHeader, txData);
 }
 
 //Send via can low1 output status (current, status fault)
@@ -400,7 +456,6 @@ void CAN_SendLowOutputs1Status(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8];
-    uint32_t txMailbox;
     txHeader.StdId = CAN_ID_PDM_L_OUTPUTS1;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
@@ -455,11 +510,7 @@ void CAN_SendLowOutputs1Status(void)
     txData[5] = 0;
     txData[6] = 0;
     txData[7] = 0;
-    while(HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0); //wair for free TX mailbox
-    //Send message
-    HAL_CAN_AddTxMessage(&hcan1,&txHeader,txData,&txMailbox);
-    //Led TX
-    canTxActivity = true;
+    CAN_Transmit(&txHeader, txData);
 }
 
 ////Send via can low1 output fault status (type of fault)
@@ -467,7 +518,6 @@ void CAN_SendLow1OutputsFaults(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8] = {0};
-    uint32_t txMailbox;
 
     txHeader.StdId = CAN_ID_PDM_L1_FAULT_STATUS;
     txHeader.IDE = CAN_ID_STD;
@@ -478,11 +528,7 @@ void CAN_SendLow1OutputsFaults(void)
     txData[0] = profet_L1.faultType;
     txData[1] = profet_L2.faultType;
 
-    while(HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0);
-
-    HAL_CAN_AddTxMessage(&hcan1,&txHeader,txData,&txMailbox);
-    //Led TX
-    canTxActivity = true;
+    CAN_Transmit(&txHeader, txData);
 }
 
 //Send via can low2 output status (current, status fault)
@@ -490,7 +536,6 @@ void CAN_SendLowOutputs2Status(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8];
-    uint32_t txMailbox;
     txHeader.StdId = CAN_ID_PDM_L_OUTPUTS2;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
@@ -547,11 +592,7 @@ void CAN_SendLowOutputs2Status(void)
     txData[5] = 0;
     txData[6] = 0;
     txData[7] = 0;
-    while(HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0); //wair for free TX mailbox
-    //Send message
-    HAL_CAN_AddTxMessage(&hcan1,&txHeader,txData,&txMailbox);
-    //Led TX
-    canTxActivity = true;
+    CAN_Transmit(&txHeader, txData);
 }
 
 ////Send via can low2 output fault status (type of fault)
@@ -559,7 +600,6 @@ void CAN_SendLow2OutputsFaults(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8] = {0};
-    uint32_t txMailbox;
 
     txHeader.StdId = CAN_ID_PDM_L2_FAULT_STATUS;
     txHeader.IDE = CAN_ID_STD;
@@ -570,9 +610,5 @@ void CAN_SendLow2OutputsFaults(void)
     txData[0] = profet_L3.faultType;
     txData[1] = profet_L4.faultType;
 
-    while(HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0);
-
-    HAL_CAN_AddTxMessage(&hcan1,&txHeader,txData,&txMailbox);
-    //Led TX
-    canTxActivity = true;
+    CAN_Transmit(&txHeader, txData);
 }

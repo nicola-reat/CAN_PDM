@@ -1,0 +1,3 @@
+../PDM_Drivers/watchdog.c:22:6:Watchdog_Init	8	static
+../PDM_Drivers/watchdog.c:32:6:Watchdog_ReportAlive	16	static
+../PDM_Drivers/watchdog.c:41:6:Watchdog_Supervise	16	static

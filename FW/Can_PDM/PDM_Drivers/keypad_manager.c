@@ -1,6 +1,7 @@
 #include "keypad_manager.h"
 #include "can.h"
 #include "pdm_config.h"
+#include "can_manager.h"
 
 KeypadButton_t keypadButtons[9];
 static void Keypad_SendLEDCommand(uint8_t keyNumber,uint8_t color,uint8_t mode);
@@ -38,13 +39,13 @@ void Keypad_Init(void)
     keypadButtons[5].keyNumber = 1;
     keypadButtons[5].channel = &profet_L1;
 
-    keypadButtons[6].keyNumber = 30;
+    keypadButtons[6].keyNumber = KEYPAD_KEY_NONE;
     keypadButtons[6].channel = &profet_L2;
 
-    keypadButtons[7].keyNumber = 30 ;
+    keypadButtons[7].keyNumber = KEYPAD_KEY_NONE;
     keypadButtons[7].channel = &profet_L3;
 
-    keypadButtons[8].keyNumber = 30;
+    keypadButtons[8].keyNumber = KEYPAD_KEY_NONE;
     keypadButtons[8].channel = &profet_L4;
     }else{
     // mapping PDM2
@@ -55,14 +56,14 @@ void Keypad_Init(void)
     keypadButtons[1].keyNumber = 7;
     keypadButtons[1].channel = &profet_H2;
 
-    keypadButtons[2].keyNumber = 30 ;
+    keypadButtons[2].keyNumber = KEYPAD_KEY_NONE;
     keypadButtons[2].channel = &profet_H3;
 
     //Medium outputs
     keypadButtons[3].keyNumber = 13;
     keypadButtons[3].channel = &profet_M1;
 
-    keypadButtons[4].keyNumber = 30;
+    keypadButtons[4].keyNumber = KEYPAD_KEY_NONE;
     keypadButtons[4].channel = &profet_M2;
 
     //Low outputs
@@ -72,10 +73,10 @@ void Keypad_Init(void)
     keypadButtons[6].keyNumber = 5;
     keypadButtons[6].channel = &profet_L2;
 
-    keypadButtons[7].keyNumber = 30 ;
+    keypadButtons[7].keyNumber = KEYPAD_KEY_NONE;
     keypadButtons[7].channel = &profet_L3;
 
-    keypadButtons[8].keyNumber = 30;
+    keypadButtons[8].keyNumber = KEYPAD_KEY_NONE;
     keypadButtons[8].channel = &profet_L4;
 
     }
@@ -87,6 +88,11 @@ void Keypad_Init(void)
 
         for(uint8_t i = 0; i < 9; i++)
         {
+            if(keypadButtons[i].keyNumber == KEYPAD_KEY_NONE)
+            {
+                continue; //Output without a key: nothing to show on the keypad
+            }
+
             //Turn LED OFF
             Keypad_SendLEDCommand(keypadButtons[i].keyNumber,KEYPAD_LED_OFF,KEYPAD_LED_MODE_OFF);
             //Save initial LED state
@@ -95,8 +101,9 @@ void Keypad_Init(void)
             keypadButtons[i].lastLedMode = KEYPAD_LED_MODE_OFF;
             //Initialize LED refresh timer
             keypadButtons[i].lastLedUpdate = HAL_GetTick();
-            Keypad_SetBrightness(100); //Set brightness 100
         }
+
+        Keypad_SetBrightness(100); //Same brightness for every key: send it once
 }
 
 //Keypad activate infineon
@@ -148,7 +155,6 @@ void Keypad_ProcessMessage(uint8_t keyNumber,
 
     uint8_t txData[8];
 
-    uint32_t txMailbox;
 
     txHeader.ExtId =0x18EF0000 |(KEYPAD_CAN_ADDRESS << 8) |PDM_CAN_ADDRESS;
     txHeader.IDE = CAN_ID_EXT;
@@ -162,8 +168,7 @@ void Keypad_ProcessMessage(uint8_t keyNumber,
     txData[5] = mode;
     txData[6] = 0xFF;
     txData[7] = 0xFF;
-    while(HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0);
-    HAL_CAN_AddTxMessage(&hcan1,&txHeader,txData,&txMailbox);
+    CAN_Transmit(&txHeader, txData);
 }
 
  //Keypad Update LED
@@ -179,6 +184,11 @@ void Keypad_ProcessMessage(uint8_t keyNumber,
      for(uint8_t i = 0; i < 9; i++)
      {
          KeypadButton_t *button = &keypadButtons[i];
+
+         if(button->keyNumber == KEYPAD_KEY_NONE)
+         {
+             continue; //Output without a key: nothing to show on the keypad
+         }
 
          /*
           * =========================================================================
@@ -284,7 +294,6 @@ void Keypad_SetBrightness(uint8_t percent)
  {
      CAN_TxHeaderTypeDef txHeader;
      uint8_t txData[8];
-     uint32_t txMailbox;
      uint8_t brightnessValue;
      /*
       * =========================================================================
@@ -331,7 +340,5 @@ void Keypad_SetBrightness(uint8_t percent)
       * =========================================================================
       */
 
-     while(HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0);
-
-     HAL_CAN_AddTxMessage( &hcan1,&txHeader,txData,&txMailbox);
+    CAN_Transmit(&txHeader, txData);
  }

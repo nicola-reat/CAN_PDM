@@ -12,7 +12,8 @@ C_SRCS += \
 ../PDM_Drivers/mcp9808.c \
 ../PDM_Drivers/pcal6524.c \
 ../PDM_Drivers/pdm_config.c \
-../PDM_Drivers/profet.c 
+../PDM_Drivers/profet.c \
+../PDM_Drivers/watchdog.c 
 
 OBJS += \
 ./PDM_Drivers/adc_manager.o \
@@ -22,7 +23,8 @@ OBJS += \
 ./PDM_Drivers/mcp9808.o \
 ./PDM_Drivers/pcal6524.o \
 ./PDM_Drivers/pdm_config.o \
-./PDM_Drivers/profet.o 
+./PDM_Drivers/profet.o \
+./PDM_Drivers/watchdog.o 
 
 C_DEPS += \
 ./PDM_Drivers/adc_manager.d \
@@ -32,7 +34,8 @@ C_DEPS += \
 ./PDM_Drivers/mcp9808.d \
 ./PDM_Drivers/pcal6524.d \
 ./PDM_Drivers/pdm_config.d \
-./PDM_Drivers/profet.d 
+./PDM_Drivers/profet.d \
+./PDM_Drivers/watchdog.d 
 
 
 # Each subdirectory must supply rules for building sources it contributes
@@ -42,7 +45,7 @@ PDM_Drivers/%.o PDM_Drivers/%.su PDM_Drivers/%.cyclo: ../PDM_Drivers/%.c PDM_Dri
 clean: clean-PDM_Drivers
 
 clean-PDM_Drivers:
-	-$(RM) ./PDM_Drivers/adc_manager.cyclo ./PDM_Drivers/adc_manager.d ./PDM_Drivers/adc_manager.o ./PDM_Drivers/adc_manager.su ./PDM_Drivers/can_manager.cyclo ./PDM_Drivers/can_manager.d ./PDM_Drivers/can_manager.o ./PDM_Drivers/can_manager.su ./PDM_Drivers/io_expander.cyclo ./PDM_Drivers/io_expander.d ./PDM_Drivers/io_expander.o ./PDM_Drivers/io_expander.su ./PDM_Drivers/keypad_manager.cyclo ./PDM_Drivers/keypad_manager.d ./PDM_Drivers/keypad_manager.o ./PDM_Drivers/keypad_manager.su ./PDM_Drivers/mcp9808.cyclo ./PDM_Drivers/mcp9808.d ./PDM_Drivers/mcp9808.o ./PDM_Drivers/mcp9808.su ./PDM_Drivers/pcal6524.cyclo ./PDM_Drivers/pcal6524.d ./PDM_Drivers/pcal6524.o ./PDM_Drivers/pcal6524.su ./PDM_Drivers/pdm_config.cyclo ./PDM_Drivers/pdm_config.d ./PDM_Drivers/pdm_config.o ./PDM_Drivers/pdm_config.su ./PDM_Drivers/profet.cyclo ./PDM_Drivers/profet.d ./PDM_Drivers/profet.o ./PDM_Drivers/profet.su
+	-$(RM) ./PDM_Drivers/adc_manager.cyclo ./PDM_Drivers/adc_manager.d ./PDM_Drivers/adc_manager.o ./PDM_Drivers/adc_manager.su ./PDM_Drivers/can_manager.cyclo ./PDM_Drivers/can_manager.d ./PDM_Drivers/can_manager.o ./PDM_Drivers/can_manager.su ./PDM_Drivers/io_expander.cyclo ./PDM_Drivers/io_expander.d ./PDM_Drivers/io_expander.o ./PDM_Drivers/io_expander.su ./PDM_Drivers/keypad_manager.cyclo ./PDM_Drivers/keypad_manager.d ./PDM_Drivers/keypad_manager.o ./PDM_Drivers/keypad_manager.su ./PDM_Drivers/mcp9808.cyclo ./PDM_Drivers/mcp9808.d ./PDM_Drivers/mcp9808.o ./PDM_Drivers/mcp9808.su ./PDM_Drivers/pcal6524.cyclo ./PDM_Drivers/pcal6524.d ./PDM_Drivers/pcal6524.o ./PDM_Drivers/pcal6524.su ./PDM_Drivers/pdm_config.cyclo ./PDM_Drivers/pdm_config.d ./PDM_Drivers/pdm_config.o ./PDM_Drivers/pdm_config.su ./PDM_Drivers/profet.cyclo ./PDM_Drivers/profet.d ./PDM_Drivers/profet.o ./PDM_Drivers/profet.su ./PDM_Drivers/watchdog.cyclo ./PDM_Drivers/watchdog.d ./PDM_Drivers/watchdog.o ./PDM_Drivers/watchdog.su
 
 .PHONY: clean-PDM_Drivers
 
