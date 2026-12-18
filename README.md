@@ -4,6 +4,7 @@
 
 <p align="center">
   <img alt="MCU" src="https://img.shields.io/badge/MCU-STM32F446RET6-03234B?style=for-the-badge&logo=stmicroelectronics&logoColor=white">
+  <img alt="Firmware" src="https://img.shields.io/badge/firmware-1.1.0-22C55E?style=for-the-badge">
   <img alt="RTOS" src="https://img.shields.io/badge/RTOS-FreeRTOS-5aa02c?style=for-the-badge">
   <img alt="CAN" src="https://img.shields.io/badge/CAN-250%20kbit%2Fs-d6a04a?style=for-the-badge">
   <img alt="PCB" src="https://img.shields.io/badge/PCB-Altium%20Designer-A5915F?style=for-the-badge&logo=altiumdesigner&logoColor=white">
@@ -17,12 +18,17 @@
 </p>
 
 <p align="center">
+  📖 <b>Full documentation:</b> <a href="https://nicola-reat.github.io/can-pdm/">nicola-reat.github.io/can-pdm</a>
+</p>
+
+<p align="center">
   <a href="#-features">Features</a> •
   <a href="#-hardware">Hardware</a> •
   <a href="#-outputs">Outputs</a> •
   <a href="#%EF%B8%8F-protection">Protection</a> •
   <a href="#-can-interface">CAN</a> •
   <a href="#-firmware">Firmware</a> •
+  <a href="#-update-over-can">Update</a> •
   <a href="#-roadmap">Roadmap</a>
 </p>
 
@@ -60,6 +66,8 @@
 | 💡 **On-board diagnostics** | One bicolour LED per output with blink codes, plus CAN TX/RX LEDs |
 | 📡 **Full telemetry** | Status, currents and fault codes on CAN every 100 ms, DBC files for SavvyCAN included |
 | 🔁 **Two boards, one bus** | Identical hardware; `PDM_ID` gives each board its own CAN identity |
+| 🔄 **Update over CAN** | CAN bootloader: new firmware from BusWrench, backup copy and rollback, no BOOT0 button |
+| 🐕 **Watchdog** | Refreshed only when every critical task is alive; firmware not restarted after 3 crashes in a row |
 
 ## 🧭 System overview
 
@@ -92,9 +100,10 @@ A key press goes out on the bus and reaches both PDMs. Each board checks its own
 | CAN transceiver | TJA1051, 120 Ω termination on board |
 | Temperature | MCP9808 (I²C) |
 | Status LEDs | PCAL6524 I/O expander (I²C) |
-| USB | DFU through the STM32 system bootloader |
+| Programming | SWD (ST-Link) once for the bootloader, then over CAN · USB DFU still on the board |
 | Supply | 12 V vehicle battery |
-| Extra I/O | 4 digital + 4 analog inputs, FRAM footprint (not used by firmware yet) |
+| Memory | FRAM FM24CL16B, 2 KB, I²C (not used by the firmware yet) |
+| Extra I/O | 4 digital + 4 analog inputs (not used by the firmware yet) |
 
 </td>
 <td width="45%">
@@ -220,11 +229,12 @@ Blink sequence, ~1 s pause, repeat.
 | PDM status (heartbeat, state, total current, battery, temperature) | TX | `0x300` | `0x400` |
 | Fault types H / M / L1–L2 / L3–L4 | TX | `0x301`–`0x304` | `0x401`–`0x404` |
 | Outputs status + current H / M / L1–L2 / L3–L4 | TX | `0x310`–`0x313` | `0x410`–`0x413` |
-| Output command (bench testing) | RX | `0x200` | `0x200` |
+| Output command (bench testing, to be removed) | RX | `0x200` | `0x200` |
 | Keypad key event | RX | `0x18EFFF21` | `0x18EFFF21` |
 | Keypad LED / brightness | TX | `0x18EF2130` | `0x18EF2131` |
+| BusWrench commands / replies / file data | RX / TX / RX | `0x630` / `0x6B0` / `0x730` | `0x631` / `0x6B1` / `0x731` |
 
-| Node | Address |
+| Node | Address / BusWrench node |
 |---|:---:|
 | Keypad | `0x21` |
 | PDM_1 | `0x30` |
@@ -246,7 +256,8 @@ flowchart TB
       LED["Output LEDs · 50 ms<br/>PCAL6524 blink codes"]
       CLED["CAN LEDs · 25 ms<br/>TX / RX activity"]
     end
-    ISR["CAN RX interrupt<br/>keypad + 0x200 command"] --> PWR
+    ISR["CAN RX interrupt<br/>keypad, 0x200, BusWrench"] --> PWR
+    ISR --> TEL
     ACQ --> PWR
 ```
 
@@ -259,18 +270,62 @@ flowchart TB
 | `io_expander.c`, `pcal6524.c` | On-board status LEDs |
 | `mcp9808.c` | Board temperature sensor |
 | `adc_manager.c` | DMA-driven ADC, battery voltage |
+| `can_node.c/.h` | BusWrench protocol: scan, heartbeat, details, reboot, identify, enter boot, rollback |
+| `watchdog.c/.h` | Independent watchdog, refreshed only when every critical task is alive |
+| `app_desc.c/.h` | Firmware version and identity card read by the bootloader |
+| `boot_layout.h` | Flash map and shared RAM, common to firmware and bootloader |
+| `can_update_proto.h` | IDs and codes of the BusWrench protocol (same file as CAN_GAUGE) |
 
-### Build & flash
+### Build & first flash
 
-1. Open `FW/Can_PDM/` in **STM32CubeIDE**.
+The firmware is split in two STM32CubeIDE projects:
+
+| Project | Folder | Flash | Written |
+|---|---|---|---|
+| Bootloader | [`FW/Bootloader/Can_PDM_Bootloader/`](FW/Bootloader/Can_PDM_Bootloader/) | `0x08000000`, 64 KB | once, with an ST-Link |
+| PDM firmware | [`FW/Can_PDM/`](FW/Can_PDM/) | `0x08020000`, 128 KB | ST-Link the first time, then over CAN |
+
+On a new board:
+
+1. Build **Can_PDM_Bootloader** and flash it with the ST-Link.
 2. In `PDM_Drivers/pdm_config.h` set the board identity:
    ```c
    #define PDM_ID PDM_1   // or PDM_2
    ```
-3. Build and flash with an ST-Link, or over USB using the STM32 DFU bootloader (hold **BOOT0** at power-up).
+3. Build **Can_PDM** and flash it with the ST-Link. The bootloader starts it at once, no reset needed.
+
+From then on the firmware is updated over CAN.
+
+Before a release, set the version in `PDM_Drivers/app_desc.h` (`FW_VERSION_MAJOR / MINOR / PATCH`). The build writes `Debug/Can_PDM.bin`: that is the file for BusWrench.
 
 > [!IMPORTANT]
-> Each board must be built with its own `PDM_ID`. Two boards with the same ID on one bus will clash.
+> Each board must be built with its own `PDM_ID`. Two boards with the same ID on one bus will clash. The bootloader refuses a file built for the other PDM.
+
+## 🔄 Update over CAN
+
+The PDM has its own CAN bootloader, with the same protocol as CAN_GAUGE, so [BusWrench](https://github.com/nicola-reat/BusWrench) updates every board in the same way: **Scan**, select the PDM, **Update Firmware**, choose `Can_PDM.bin`.
+
+1. The firmware switches all outputs off and restarts in the bootloader.
+2. The file arrives in 256-byte blocks, each one acknowledged, and is checked with a CRC32.
+3. The bootloader keeps the running firmware as a backup, installs the new one and starts it.
+
+| Area | Address | Sectors | Size |
+|---|---|:---:|---|
+| Bootloader | `0x08000000` | 0–3 | 64 KB |
+| Free | `0x08010000` | 4 | 64 KB |
+| APP – firmware that runs | `0x08020000` | 5 | 128 KB |
+| DOWNLOAD – new firmware while it arrives | `0x08040000` | 6 | 128 KB |
+| BACKUP – previous firmware | `0x08060000` | 7 | 128 KB |
+
+- **Transfer stopped** (cable, PC closed, cancel): after 10 s without data the old firmware starts again.
+- **Bootloader entered, no update**: back to the firmware after 30 s.
+- **Power lost during the copy**: each slot ends with a size + CRC32 trailer written after the data; a broken firmware is repaired at start-up from DOWNLOAD or BACKUP.
+- **Wrong file**: no PDM identity card, or built for the other PDM → refused.
+- **Firmware keeps crashing**: after 3 watchdog resets in a row it is not started again; the board waits for a new firmware.
+- **Previous version**: from BusWrench, the BACKUP firmware is put back (rollback).
+
+> [!CAUTION]
+> While the bootloader runs, **all outputs are off** – fuel pumps, fans and lights included. Update the PDM with the engine off.
 
 ## 📁 Repository structure
 
@@ -279,6 +334,8 @@ flowchart TB
 ├── 3D/                       Case, cover and bus bar models
 ├── Docs/                     Output wiring of PDM_1 and PDM_2 on the car
 ├── FW/
+│   ├── Bootloader/
+│   │   └── Can_PDM_Bootloader/   STM32CubeIDE CAN bootloader project
 │   ├── Can_PDM/              STM32CubeIDE firmware project
 │   │   └── PDM_Drivers/      Application code
 │   ├── Dbc_Database/         DBC files (one per board)
@@ -293,10 +350,13 @@ flowchart TB
 
 - [x] V1 hardware tested on the car with two boards (front + rear)
 - [x] Per-channel protection, load shedding, keypad and CAN telemetry
-- [ ] Parameter setup over CAN from a desktop GUI
-- [ ] Settings stored in FRAM
-- [ ] Firmware update over USB DFU without pressing BOOT0
-- [ ] Digital and analog inputs (e.g. brake switch, sensors)
+- [x] Watchdog on the critical tasks
+- [x] CAN bootloader: firmware update and rollback from BusWrench (tested on the bench)
+- [ ] One firmware for both boards: node and settings stored in the FRAM
+- [ ] Parameter setup over CAN from BusWrench (outputs, limits, CAN speed), keypad on its own page
+- [ ] Configurable outputs, with blinking done by the firmware (hazard lights)
+- [ ] Remove the `0x200` bench-test command
+- [ ] Digital and analog inputs (0–5 V sensors)
 - [ ] Per-channel PROFET diagnostics (thermal, selectable sense on dual channels)
 
 ## 📄 License

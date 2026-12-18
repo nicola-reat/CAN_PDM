@@ -4,7 +4,9 @@ Reference for every CAN message received and transmitted by the PDM (Power Distr
 
 | Bitrate | Cycle time | Frame length | Byte order | Units |
 |:---:|:---:|:---:|:---:|:---:|
-| **500 kbit/s** | **100 ms** | **DLC 8** | **Little-endian** | °C · V · A |
+| **250 kbit/s** | **100 ms** | **DLC 8** | **Little-endian** | °C · V · A |
+
+> The bus speed is fixed in the firmware (CAN prescaler 12, 14 time quanta on a 42 MHz APB1 clock = 250 kbit/s), in both the PDM firmware and the bootloader. It will become a parameter set from BusWrench (125, 250, 500, 1000 kbit/s, default 500) once the settings are stored in the FRAM.
 
 ## Table of contents
 
@@ -15,6 +17,7 @@ Reference for every CAN message received and transmitted by the PDM (Power Distr
 5. [Received messages](#5-received-messages)
 6. [Transmitted messages](#6-transmitted-messages)
 7. [Blink Marine keypad](#7-blink-marine-keypad)
+8. [BusWrench protocol (update and diagnostics)](#8-buswrench-protocol-update-and-diagnostics)
 
 
 ---
@@ -32,9 +35,11 @@ The PDM drives nine Profet output channels, grouped by current capability:
 Outputs can be switched:
 
 - by a **Blink Marine keypad** (extended CAN frames), or
-- by the **`0x200` command frame** (standard CAN frame) Only for bench-testing.
+- by the **`0x200` command frame** (standard CAN frame), only for bench testing from PCAN-View. **It will be removed**: the outputs are commanded by the keypad.
 
 The PDM periodically transmits its own status, per-output currents and fault codes.
+
+The PDM also speaks the **BusWrench protocol** (the same one as CAN_GAUGE), used for the firmware update over CAN, diagnostics and, later, configuration. See [section 8](#8-buswrench-protocol-update-and-diagnostics).
 
 **Multiple boards on one bus.** `PDM_1` and `PDM_2` are not different hardware: they are two identical boards installed in the same vehicle. `PDM_ID` is set at compile time to give each board its own identity (CAN address and status IDs), so both can share one bus. The command frame `0x200` uses the same ID on both boards [To Be deleted].
 
@@ -97,6 +102,10 @@ Each board takes its identity (`PDM_1` or `PDM_2`) from `PDM_ID`. CAN addresses 
 | Medium outputs status and currents | TX | `0x311` | `0x411` | [6.2](#62-output-status-and-currents) |
 | Low 1 outputs status and currents | TX | `0x312` | `0x412` | [6.2](#62-output-status-and-currents) |
 | Low 2 outputs status and currents | TX | `0x313` | `0x413` | [6.2](#62-output-status-and-currents) |
+| BusWrench commands | RX | `0x630` | `0x631` | [8](#8-buswrench-protocol-update-and-diagnostics) |
+| BusWrench replies and heartbeat | TX | `0x6B0` | `0x6B1` | [8](#8-buswrench-protocol-update-and-diagnostics) |
+| BusWrench file data | RX | `0x730` | `0x731` | [8](#8-buswrench-protocol-update-and-diagnostics) |
+| BusWrench broadcast (`SCAN` only) | RX | `0x600` | `0x600` | [8](#8-buswrench-protocol-update-and-diagnostics) |
 
 ### Extended frames (29-bit ID, keypad)
 
@@ -177,6 +186,8 @@ Extended ID format: `0x18EF` + destination address + source address.
 ## 5. Received messages
 
 ### 5.1 Output command – `0x200`
+
+> ⚠️ Bench testing only, from PCAN-View. This frame will be removed: the outputs are commanded by the keypad.
 
 Standard frame. Requests an output to be switched on or off.
 
@@ -400,4 +411,48 @@ Same ID as the LED command.
 Brightness byte = `percent × 63 / 100` (0 % → `0x00`, 100 % → `0x3F`). The PDM sets 100 % at startup.
 
 ---
+
+## 8. BusWrench protocol (update and diagnostics)
+
+The PDM firmware and the CAN bootloader answer the same protocol as CAN_GAUGE, so [BusWrench](https://github.com/nicola-reat/BusWrench) handles every board in the same way. IDs and codes are in [`can_update_proto.h`](../../Can_PDM/PDM_Drivers/can_update_proto.h) (the same file in firmware, bootloader and BusWrench). Full description: [nicola-reat.github.io/protocol](https://nicola-reat.github.io/protocol/).
+
+The node ID is the same number as the J1939 address of the board, so one board has one number everywhere:
+
+| ID | Direction | PDM_1 (`0x30`) | PDM_2 (`0x31`) |
+|---|:---:|:---:|:---:|
+| `0x600` | PC → all | `0x600` | `0x600` |
+| `0x600 + node` | PC → PDM | `0x630` | `0x631` |
+| `0x680 + node` | PDM → PC | `0x6B0` | `0x6B1` |
+| `0x700 + node` | PC → PDM | `0x730` | `0x731` |
+
+`0x600` is a broadcast and only `SCAN` is accepted on it. Every other command is accepted only on the ID of the node.
+
+### 8.1 What the PDM answers
+
+| Command | In the firmware | In the bootloader |
+|---|---|---|
+| `SCAN` | INFO_A (chip, hardware revision, version) + INFO_B (unique ID) | same, with the bootloader state |
+| Heartbeat | sent by itself every second | sent by itself every second |
+| `ENTER_BOOT` | all outputs off, note in the shared RAM, reset into the bootloader | `BOOT_ACK` |
+| `BEGIN`, `CRC`, data blocks, `FINISH`, `ABORT` | - | firmware update, 256-byte blocks, each one acknowledged, CRC32 of the whole file |
+| `DETAILS` | uptime, reset reason, CAN errors, temperature, build date, APP and BACKUP slots | - |
+| `REBOOT` | restart | restart |
+| `IDENTIFY` | CAN LEDs blink fast for 4 s | CAN LEDs blink fast for 4 s |
+| `ROLLBACK` | all outputs off, reset: the bootloader puts the previous firmware back | previous firmware put back |
+
+### 8.2 Heartbeat state
+
+Byte 1 of the heartbeat tells what the board is doing:
+
+| Value | State |
+|:---:|---|
+| 0 | PDM firmware running |
+| 1 | Update in progress |
+| 2 | Bootloader, waiting for an update |
+| 3 | Bootloader: the firmware crashed 3 times in a row and is not started |
+| 4 | Bootloader: no valid firmware in flash |
+
+A board with only the bootloader and no firmware answers as node `0x7F`.
+
+> While the bootloader runs, **all PROFET outputs are off**. Update the PDM with the engine off.
 

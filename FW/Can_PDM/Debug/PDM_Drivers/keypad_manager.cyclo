@@ -1,5 +1,0 @@
-../PDM_Drivers/keypad_manager.c:11:6:Keypad_Init	3
-../PDM_Drivers/keypad_manager.c:110:6:Keypad_ProcessMessage	6
-../PDM_Drivers/keypad_manager.c:152:7:Keypad_SendLEDCommand	1
-../PDM_Drivers/keypad_manager.c:175:7:Keypad_UpdateLEDs	11
-../PDM_Drivers/keypad_manager.c:293:6:Keypad_SetBrightness	2
