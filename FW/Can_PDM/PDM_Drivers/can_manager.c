@@ -8,6 +8,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "can_node.h"
+#include "pdm_params.h"
 //Only one task at a time may use the CAN transmitter
 static osMutexId canTxMutexHandle;
 //For pdm heartbeat
@@ -161,7 +162,9 @@ void CAN_ProcessMessage(CAN_RxHeaderTypeDef *rxHeader,
     if(rxHeader->IDE == CAN_ID_EXT)
     {
         //Key contact message from the keypad: 04 1B 01 <key> <state> ...
-        if(rxHeader->ExtId == 0x18EFFF21 &&
+        uint32_t keypadId = CAN_J1939_PROP_A | (CAN_J1939_GLOBAL << 8) | pdmParams.keypadAddress;
+
+        if(rxHeader->ExtId == keypadId &&
            rxHeader->DLC == 8 &&
            rxData[0] == 0x04 && rxData[1] == 0x1B && rxData[2] == 0x01)
         {
@@ -181,63 +184,13 @@ void CAN_ProcessMessage(CAN_RxHeaderTypeDef *rxHeader,
      */
 
     //BusWrench protocol (0x600 ... 0x7FF): only copied here, handled by can_node in a task
-   if(rxHeader->StdId >= 0x600 && rxHeader->StdId <= 0x7FF)
-   {
-	   CanNode_OnFrame(rxHeader->StdId, rxData, (uint8_t)rxHeader->DLC);
-	   return;
-   }
-
-
-    if(rxHeader->StdId == CAN_ID_PDM_COMMAND)
+    if(rxHeader->StdId >= 0x600 && rxHeader->StdId <= 0x7FF)
     {
-        PDM_Output_t output;
-        bool state;
-
-        output = rxData[0];
-        state = rxData[1];
-
-        switch(output)
-        {
-            case PDM_OUTPUT_H1:
-                profet_H1.requestedState = state;
-                break;
-
-            case PDM_OUTPUT_H2:
-                profet_H2.requestedState = state;
-                break;
-
-            case PDM_OUTPUT_H3:
-                profet_H3.requestedState = state;
-                break;
-
-            case PDM_OUTPUT_M1:
-                profet_M1.requestedState = state;
-                break;
-
-            case PDM_OUTPUT_M2:
-                profet_M2.requestedState = state;
-                break;
-
-            case PDM_OUTPUT_L1:
-                profet_L1.requestedState = state;
-                break;
-
-            case PDM_OUTPUT_L2:
-                profet_L2.requestedState = state;
-                break;
-
-            case PDM_OUTPUT_L3:
-                profet_L3.requestedState = state;
-                break;
-
-            case PDM_OUTPUT_L4:
-                profet_L4.requestedState = state;
-                break;
-
-            default:
-                break;
-        }
+        CanNode_OnFrame(rxHeader->StdId, rxData, (uint8_t)rxHeader->DLC);
+        return;
     }
+
+    //Any other standard frame is not for the PDM: outputs are driven by the keypad
 }
 
 //Send PDM status
@@ -253,7 +206,7 @@ void CAN_ProcessMessage(CAN_RxHeaderTypeDef *rxHeader,
 void CAN_SendPDMStatus(){
 	CAN_TxHeaderTypeDef txHeader;
 	uint8_t txData[8];
-	txHeader.StdId = CAN_ID_PDM_STATUS; //Standard 11-bit ID
+	txHeader.StdId = pdmParams.telemetryBaseId + CAN_TLM_STATUS; //Standard 11-bit ID
 	txHeader.IDE = CAN_ID_STD; //Standard frame (not extended)
 	txHeader.RTR = CAN_RTR_DATA; //Data frame
 	txHeader.DLC = 8; //N of bytes
@@ -286,7 +239,7 @@ void CAN_SendHighOutputsStatus(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8];
-    txHeader.StdId = CAN_ID_PDM_H_OUTPUTS;
+    txHeader.StdId = pdmParams.telemetryBaseId + CAN_TLM_H_OUTPUTS;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
     txHeader.DLC = 8;
@@ -366,7 +319,7 @@ void CAN_SendHighOutputsFaults(void)
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8] = {0};
 
-    txHeader.StdId = CAN_ID_PDM_H_FAULT_STATUS;
+    txHeader.StdId = pdmParams.telemetryBaseId + CAN_TLM_H_FAULTS;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
     txHeader.DLC = 8;
@@ -384,7 +337,7 @@ void CAN_SendMediumOutputsStatus(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8];
-    txHeader.StdId = CAN_ID_PDM_M_OUTPUTS;
+    txHeader.StdId = pdmParams.telemetryBaseId + CAN_TLM_M_OUTPUTS;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
     txHeader.DLC = 8;
@@ -447,7 +400,7 @@ void CAN_SendMediumOutputsFaults(void)
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8] = {0};
 
-    txHeader.StdId = CAN_ID_PDM_M_FAULT_STATUS;
+    txHeader.StdId = pdmParams.telemetryBaseId + CAN_TLM_M_FAULTS;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
     txHeader.DLC = 8;
@@ -464,7 +417,7 @@ void CAN_SendLowOutputs1Status(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8];
-    txHeader.StdId = CAN_ID_PDM_L_OUTPUTS1;
+    txHeader.StdId = pdmParams.telemetryBaseId + CAN_TLM_L_OUTPUTS1;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
     txHeader.DLC = 8;
@@ -527,7 +480,7 @@ void CAN_SendLow1OutputsFaults(void)
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8] = {0};
 
-    txHeader.StdId = CAN_ID_PDM_L1_FAULT_STATUS;
+    txHeader.StdId = pdmParams.telemetryBaseId + CAN_TLM_L1_FAULTS;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
     txHeader.DLC = 8;
@@ -544,7 +497,7 @@ void CAN_SendLowOutputs2Status(void)
 {
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8];
-    txHeader.StdId = CAN_ID_PDM_L_OUTPUTS2;
+    txHeader.StdId = pdmParams.telemetryBaseId + CAN_TLM_L_OUTPUTS2;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
     txHeader.DLC = 8;
@@ -609,7 +562,7 @@ void CAN_SendLow2OutputsFaults(void)
     CAN_TxHeaderTypeDef txHeader;
     uint8_t txData[8] = {0};
 
-    txHeader.StdId = CAN_ID_PDM_L2_FAULT_STATUS;
+    txHeader.StdId = pdmParams.telemetryBaseId + CAN_TLM_L2_FAULTS;
     txHeader.IDE = CAN_ID_STD;
     txHeader.RTR = CAN_RTR_DATA;
     txHeader.DLC = 8;

@@ -1,6 +1,7 @@
 #include "profet.h"
 #include "adc_manager.h"
 #include "pdm_config.h"
+#include "pdm_params.h"
 volatile float debug_senseVoltage;
 volatile float debug_iis;
 volatile float debug_current;
@@ -84,7 +85,10 @@ void Profet_UpdateCurrent(ProfetChannel_t *channel)
     senseVoltage = ADC_GetVoltage(channel->adcChannel); //Read PROFET sense voltage
     iis = senseVoltage / channel->rSense; //Calculate IIS current
     current = iis * channel->kilis; //Calculate load current
-    channel->current_mA = current * 1000.0f; // Convert to mA
+
+    //Convert to mA and apply the calibration of this output (1000 = no correction)
+    channel->current_mA = current * 1000.0f *
+                          ((float)channel->params->currentGain_permille / 1000.0f);
 
 
     debug_senseVoltage = senseVoltage;
@@ -125,12 +129,15 @@ float Profet_GetTotalCurrent_mA(void)
  *     readings while the PROFET is disabled.
  *
  * Output ON:
- *   - Startup current limit is applied during the configured startup time.
+ *   - Inrush current limit is applied during the inrush time of the output.
  *   - Short circuit is detected if current remains above the short-circuit
- *     threshold for at least 50 ms.
+ *     threshold for at least pdmParams.shortConfirm_ms (factory: 50 ms).
  *   - Overcurrent is detected if current exceeds the active current limit.
  *   - Open load is detected if current remains below the open-load threshold
- *     for at least 200 ms after the initial 500 ms activation delay.
+ *     for at least pdmParams.openLoadConfirm_ms (factory: 200 ms), checked
+ *     only after pdmParams.openLoadDelay_ms from switch-on (factory: 500 ms).
+ *
+ * Limits and thresholds of each output: channel->params (pdmParams.output[x]).
  *   - An Open Load fault is cleared when the current returns above the
  *     open-load threshold.
  *
@@ -140,6 +147,7 @@ float Profet_GetTotalCurrent_mA(void)
 
 void Profet_CheckFaults(ProfetChannel_t *channel)
 {
+    const OutputParams_t *cfg = channel->params;   //Limits of this output
     float currentLimit;
 
     // ========================================================================
@@ -181,7 +189,7 @@ void Profet_CheckFaults(ProfetChannel_t *channel)
     // returned above the open-load threshold, clear the fault.
     // ========================================================================
     if(channel->faultType == FAULT_OPEN_LOAD &&
-       channel->current_mA > channel->openLoadThreshold_mA)
+       channel->current_mA > (float)cfg->openLoad_mA)
     {
         channel->faultType = FAULT_NONE;
 
@@ -199,15 +207,15 @@ void Profet_CheckFaults(ProfetChannel_t *channel)
     // During startup, a higher current limit is allowed to handle inrush
     // current. After startup, the normal maximum current limit is used.
     // ========================================================================
-    if((HAL_GetTick() - channel->enableTimestamp) < channel->startupTime_ms)
+    if((HAL_GetTick() - channel->enableTimestamp) < cfg->inrushTime_ms)
     {
-        // Startup current limit
-        currentLimit = channel->startupMaxCurrent_mA;
+        // Inrush current limit
+        currentLimit = (float)cfg->inrushCurrent_mA;
     }
     else
     {
         // Normal operating current limit
-        currentLimit = channel->maxCurrent_mA;
+        currentLimit = (float)cfg->maxCurrent_mA;
     }
 
 
@@ -215,9 +223,10 @@ void Profet_CheckFaults(ProfetChannel_t *channel)
     // Short-circuit protection
     //
     // A short circuit is not triggered immediately.
-    // The current must remain above the short-circuit threshold for 50 ms.
+    // The current must remain above the short-circuit threshold for
+    // pdmParams.shortConfirm_ms.
     // ========================================================================
-    if(channel->current_mA > channel->shortCircuitCurrent_mA)
+    if(channel->current_mA > (float)cfg->shortCircuit_mA)
     {
         // Start the short-circuit timer
         if(channel->shortCircuitTimestamp == 0)
@@ -225,8 +234,8 @@ void Profet_CheckFaults(ProfetChannel_t *channel)
             channel->shortCircuitTimestamp = HAL_GetTick();
         }
 
-        // Confirm short circuit only if the condition remains for 50 ms
-        if((HAL_GetTick() - channel->shortCircuitTimestamp) >= 50)
+        // Confirm short circuit only if the condition remains long enough
+        if((HAL_GetTick() - channel->shortCircuitTimestamp) >= pdmParams.shortConfirm_ms)
         {
             channel->faultType = FAULT_SHORT_CIRCUIT;
 
@@ -267,13 +276,13 @@ void Profet_CheckFaults(ProfetChannel_t *channel)
     // ========================================================================
     // Open-load detection
     //
-    // Open-load monitoring starts only after the initial 500 ms startup
-    // period. This prevents false open-load detection during activation.
+    // Open-load monitoring starts only pdmParams.openLoadDelay_ms after
+    // switch-on. This prevents false open-load detection during activation.
     // ========================================================================
-    if((HAL_GetTick() - channel->enableTimestamp) > 500)
+    if((HAL_GetTick() - channel->enableTimestamp) > pdmParams.openLoadDelay_ms)
     {
         // Output is enabled and current is below the minimum expected load
-        if(channel->current_mA < channel->openLoadThreshold_mA)
+        if(channel->current_mA < (float)cfg->openLoad_mA)
         {
             // Start the open-load timer
             if(channel->openLoadTimestamp == 0)
@@ -281,8 +290,8 @@ void Profet_CheckFaults(ProfetChannel_t *channel)
                 channel->openLoadTimestamp = HAL_GetTick();
             }
 
-            // Confirm open load only if the condition remains for 200 ms
-            if((HAL_GetTick() - channel->openLoadTimestamp) >= 200)
+            // Confirm open load only if the condition remains long enough
+            if((HAL_GetTick() - channel->openLoadTimestamp) >= pdmParams.openLoadConfirm_ms)
             {
                 channel->faultType = FAULT_OPEN_LOAD;
 
@@ -308,4 +317,64 @@ void Profet_CheckFaults(ProfetChannel_t *channel)
 void Profet_ResetFault(ProfetChannel_t *channel)
 {
     channel->faultType = FAULT_NONE;
+}
+
+
+/*
+ * ============================================================================
+ * Profet_AcquireAll
+ * ============================================================================
+ *
+ * Updates the current and checks the faults of all outputs. Called by the
+ * acquisition task every 10 ms.
+ *
+ * The BTS7008-2EPZ has two channels and a single current sense pin (IS).
+ * The DSEL pin selects which channel drives IS:
+ *
+ *   DSEL low  -> channel 0 (IN0): L1 and L3
+ *   DSEL high -> channel 1 (IN1): L2 and L4
+ *
+ * Both DSEL pins follow the same phase. At each call only the outputs of the
+ * selected channel are measured, then the phase is switched for the next
+ * call. The sense output settles in a few microseconds, far less than the
+ * 10 ms between two calls, so each reading belongs to the right channel.
+ *
+ * Result: single-channel outputs are measured every 10 ms, dual-channel
+ * outputs every 20 ms. Fault timers use HAL_GetTick, so the confirmation
+ * times (pdmParams.shortConfirm_ms, openLoadConfirm_ms) stay the same.
+ */
+
+void Profet_AcquireAll(void)
+{
+    static uint8_t dselPhase = 0;   //Channel currently selected on the dual-channel devices
+
+    for(uint8_t i = 0; i < NUM_Profet_OUTPUTS; i++)
+    {
+        ProfetChannel_t *channel = profetChannels[i];
+
+        //Dual-channel output: skip it while the other channel drives the sense pin
+        if(channel->dselPort != NULL && channel->dselChannel != dselPhase)
+        {
+            continue;
+        }
+
+        Profet_UpdateCurrent(channel);
+        Profet_CheckFaults(channel);
+    }
+
+    //Select the other channel for the next call
+    dselPhase ^= 1U;
+
+    GPIO_PinState level = (dselPhase != 0U) ? GPIO_PIN_SET : GPIO_PIN_RESET;
+
+    //Both outputs of a device point to the same DSEL pin: writing it twice is harmless
+    for(uint8_t i = 0; i < NUM_Profet_OUTPUTS; i++)
+    {
+        ProfetChannel_t *channel = profetChannels[i];
+
+        if(channel->dselPort != NULL)
+        {
+            HAL_GPIO_WritePin(channel->dselPort, channel->dselPin, level);
+        }
+    }
 }

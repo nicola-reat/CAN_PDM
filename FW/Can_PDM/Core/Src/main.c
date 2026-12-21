@@ -34,6 +34,9 @@
 #include "io_expander.h"
 #include "watchdog.h"
 #include "boot_layout.h"
+#include "pdm_params.h"
+#include "params_store.h"
+#include "params_access.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -107,11 +110,16 @@ int main(void)
   MX_I2C1_Init();
   MX_IWDG_Init();
   /* USER CODE BEGIN 2 */
+  //Parameters first: every module below reads them.
+  //FRAM (newer valid copy), or factory values if the FRAM is empty or damaged.
+  Store_Load(&pdmParams);
+
   HAL_ADC_Start_DMA(&hadc1, (uint32_t*)adcRaw, 12);
   CAN_Manager_Init();
   Keypad_Init();
   IOExpander_Init();
-  MCP9808_Init(MCP9808_UPPER_TEMP_LIMIT, MCP9808_CRITICAL_TEMP_LIMIT); //Init mcp9808 and set limit temp for alert led
+  //MCP9808 ALERT LED and keypad brightness from the parameters
+  Params_ApplyHardware();
 
   //The watchdog is already running (MX_IWDG_Init): set it up for debugging and refresh it once
   Watchdog_Init();

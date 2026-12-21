@@ -10,8 +10,8 @@
  * used:                 the compiler keeps it even if no code reads it
  *                       (it is read by the bootloader, another program).
  *
- * The bootloader refuses a firmware file without this structure, with a
- * different project name, or with the node ID of the other PDM.
+ * The bootloader refuses a firmware file without this structure or with a
+ * different project name. nodeId = 0: the file fits every PDM.
  *
  * __DATE__ and __TIME__ are filled in by the compiler when THIS file is
  * compiled: do a Clean before a release, so the date is the real one.
@@ -23,7 +23,7 @@ const AppDesc_t appDesc =
     .fwMajor   = FW_VERSION_MAJOR,
     .fwMinor   = FW_VERSION_MINOR,
     .fwPatch   = FW_VERSION_PATCH,
-    .nodeId    = PDM_NODE_ID,           //0x30 (PDM_1) or 0x31 (PDM_2)
+    .nodeId    = APP_NODE_ANY,          //Same file for PDM_1 and PDM_2
     .project   = APP_PROJECT_NAME,      //"CAN_PDM"
     .buildDate = __DATE__,              //e.g. "Dec 17 2026"
     .buildTime = __TIME__,              //e.g. "16:40:12"

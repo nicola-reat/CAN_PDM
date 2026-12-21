@@ -22,10 +22,10 @@
  *
  * - Turn ON when temperature reaches TUPPER
  * - Remain ON while temperature is above the hysteresis threshold
- * - Turn OFF when temperature falls below TUPPER - 1.5 °C
+ * - Turn OFF when temperature falls below TUPPER - hysteresis
  *
  */
-HAL_StatusTypeDef MCP9808_Init(float upperLimit, float criticalLimit)
+HAL_StatusTypeDef MCP9808_Init(float upperLimit, float criticalLimit, uint16_t hysteresis)
 {
     HAL_StatusTypeDef status;
     uint16_t config;
@@ -89,7 +89,7 @@ HAL_StatusTypeDef MCP9808_Init(float upperLimit, float criticalLimit)
      * - TUPPER/TLOWER comparison
      * - Active low
      * - Comparator mode
-     * - 1.5 °C hysteresis
+     * - Hysteresis given by the caller
      *
      * TCRIT is not used to control the LED.
      *
@@ -98,7 +98,7 @@ HAL_StatusTypeDef MCP9808_Init(float upperLimit, float criticalLimit)
     config = MCP9808_CONFIG_ALERT_SELECT |
              MCP9808_CONFIG_ALERT_POLARITY |
              MCP9808_CONFIG_ALERT_MODE |
-             MCP9808_HYSTERESIS_1_5C;
+             (hysteresis & MCP9808_HYSTERESIS_6C);
 
     /*
      * ========================================================================
@@ -364,4 +364,3 @@ HAL_StatusTypeDef MCP9808_GetStatus(MCP9808_Status_t *status)
 
     return HAL_OK;
 }
-

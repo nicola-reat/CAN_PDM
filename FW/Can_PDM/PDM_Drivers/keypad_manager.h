@@ -5,15 +5,17 @@
 #include <stdbool.h>
 
 #include "profet.h"
+#include "pdm_params.h"
 
 //The keypad has 15 keys (1..15): 0 means "this output has no key"
-#define KEYPAD_KEY_NONE   0
+#define KEYPAD_KEY_NONE   PARAMS_KEY_NONE
 
+//One button per output: the key number is in channel->params->key
 typedef struct
 {
-    uint8_t keyNumber;
-    ProfetChannel_t *channel;
-    bool lastState;
+    ProfetChannel_t *channel;   //Output driven by this button
+    bool lastState;             //Key pressed at the last message (press edge detection)
+    uint8_t ledKey;             //Key whose LED is driven now (follows a change from BusWrench)
     uint8_t lastLedMode;
     uint8_t lastLedState;
     uint32_t lastLedUpdate;
@@ -47,5 +49,6 @@ typedef enum
 void Keypad_Init(void);
 void Keypad_ProcessMessage(uint8_t keyNumber,bool pressed);
 void Keypad_UpdateLEDs(void);
+void Keypad_SetBrightness(uint8_t percent);    //0 ... 100 %, every key
 
 #endif

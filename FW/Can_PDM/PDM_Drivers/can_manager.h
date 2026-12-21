@@ -11,59 +11,30 @@ extern volatile bool canRxActivity;
 
 /*
  * ============================================================================
- * CAN MESSAGE IDs
+ * TELEMETRY FRAMES
  * ============================================================================
+ *
+ * ID = pdmParams.telemetryBaseId + offset below.
+ * Factory base 0x300 (PDM_1); PDM_2 uses 0x400, set from BusWrench.
  */
 
-#if PDM_ID == PDM_1
-	#define CAN_ID_PDM_COMMAND          0x200
-	#define CAN_ID_PDM_STATUS           0x300
-	#define CAN_ID_PDM_H_FAULT_STATUS   0x301
-	#define CAN_ID_PDM_M_FAULT_STATUS   0x302
-	#define CAN_ID_PDM_L1_FAULT_STATUS  0x303
-	#define CAN_ID_PDM_L2_FAULT_STATUS  0x304
-	#define CAN_ID_PDM_H_OUTPUTS        0x310
-	#define CAN_ID_PDM_M_OUTPUTS        0x311
-	#define CAN_ID_PDM_L_OUTPUTS1       0x312
-	#define CAN_ID_PDM_L_OUTPUTS2       0x313
-
-#elif PDM_ID == PDM_2
-
-    #define CAN_ID_PDM_COMMAND          0x200
-	#define CAN_ID_PDM_STATUS           0x400
-	#define CAN_ID_PDM_H_FAULT_STATUS   0x401
-	#define CAN_ID_PDM_M_FAULT_STATUS   0x402
-	#define CAN_ID_PDM_L1_FAULT_STATUS  0x403
-	#define CAN_ID_PDM_L2_FAULT_STATUS  0x404
-	#define CAN_ID_PDM_H_OUTPUTS        0x410
-	#define CAN_ID_PDM_M_OUTPUTS        0x411
-	#define CAN_ID_PDM_L_OUTPUTS1       0x412
-	#define CAN_ID_PDM_L_OUTPUTS2       0x413
-
-#endif
+#define CAN_TLM_STATUS              0x00    //Alive, state, total current, battery, temperature
+#define CAN_TLM_H_FAULTS            0x01
+#define CAN_TLM_M_FAULTS            0x02
+#define CAN_TLM_L1_FAULTS           0x03
+#define CAN_TLM_L2_FAULTS           0x04
+#define CAN_TLM_H_OUTPUTS           0x10
+#define CAN_TLM_M_OUTPUTS           0x11
+#define CAN_TLM_L_OUTPUTS1          0x12
+#define CAN_TLM_L_OUTPUTS2          0x13    //Highest offset: base + 0x13 must stay below 0x600
 
 /*
- * ============================================================================
- * OUTPUT COMMANDS
- * ============================================================================
+ * Keypad (J1939 PGN 0xEF00, proprietary A):
+ *   keypad -> everybody : 0x18EFFF00 | keypad address
+ *   PDM    -> keypad    : 0x18EF0000 | keypad address << 8 | PDM address
  */
-
-typedef enum
-{
-    PDM_OUTPUT_H1 = 1,
-    PDM_OUTPUT_H2,
-    PDM_OUTPUT_H3,
-
-    PDM_OUTPUT_M1,
-    PDM_OUTPUT_M2,
-
-    PDM_OUTPUT_L1,
-    PDM_OUTPUT_L2,
-    PDM_OUTPUT_L3,
-    PDM_OUTPUT_L4
-
-} PDM_Output_t;
-
+#define CAN_J1939_PROP_A            0x18EF0000u
+#define CAN_J1939_GLOBAL            0xFFu
 
 /*
  * ============================================================================

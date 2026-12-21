@@ -1,6 +1,7 @@
 #include "adc_manager.h"
 #include "adc.h"
 #include "pdm_config.h"
+#include "pdm_params.h"
 
 /*
  * ============================================================================
@@ -76,9 +77,11 @@ float ADC_GetBatteryVoltage(void)
 
     /*
      * Convert ADC voltage to real battery voltage
-     * using resistor divider ratio.
+     * using resistor divider ratio, then apply the calibration
+     * set from BusWrench (1000 = no correction).
      */
-    batteryVoltage = adcVoltage * PDM_BATTERY_DIVIDER_RATIO;
+    batteryVoltage = adcVoltage * PDM_BATTERY_DIVIDER_RATIO *
+                     ((float)pdmParams.battGain_permille / 1000.0f);
 
     return batteryVoltage;
 }

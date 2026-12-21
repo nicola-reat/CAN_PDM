@@ -114,6 +114,11 @@ typedef struct
  * The firmware writes a request here before a reset ("update", "rollback"),
  * the bootloader reads it after the reset. The bootloader also counts here the
  * watchdog resets in a row.
+ *
+ * The firmware also writes its node ID (a parameter in the FRAM): the
+ * bootloader, which cannot read the FRAM, answers BusWrench with the same
+ * node after a reset. nodeIdCheck = ~nodeId tells a real value from random
+ * RAM. After a power loss the node is unknown until the firmware starts.
  */
 #define BOOT_SHARED_ADDR        0x2001FFF0u     //Last 16 bytes of the 128 KB RAM
 #define BOOT_SHARED_MAGIC       0x52414853u     //"SHAR": the content is valid (not random RAM at power on)
@@ -122,9 +127,12 @@ typedef struct
 {
     uint32_t magic;             //BOOT_SHARED_MAGIC when the content is valid
     uint32_t request;           //BOOT_REQ_... written by the firmware before a reset
-    uint32_t crashCount;        //Watchdog resets in a row (cleared by a healthy firmware)
+    uint8_t  crashCount;        //Watchdog resets in a row (cleared by a healthy firmware)
+    uint8_t  nodeId;            //Node ID of the running firmware, 0 = unknown
+    uint8_t  nodeIdCheck;       //~nodeId when nodeId is valid
+    uint8_t  reserved;
     uint32_t resetReason;       //CANUPD_RST_... of the last reset, for the firmware
-} BootShared_t;
+} BootShared_t;                 //16 bytes, same size as before
 
 //Access to the shared RAM: BOOT_SHARED->request, BOOT_SHARED->crashCount, ...
 //volatile: always read the real memory (another program writes it too)

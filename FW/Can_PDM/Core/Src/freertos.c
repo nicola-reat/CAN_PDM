@@ -33,6 +33,7 @@
 #include "watchdog.h"
 #include "io_expander.h"
 #include "can_node.h"
+#include "pdm_params.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -192,12 +193,8 @@ void StartAcquisitionTask(void const * argument)
             Pdm_Temp = temperature;
         }
 
-        // Update all PROFET currents
-        for(uint8_t i = 0; i < 9; i++)
-        {
-            Profet_UpdateCurrent(profetChannels[i]);
-            Profet_CheckFaults(profetChannels[i]);
-        }
+        // Update all PROFET currents and check their faults
+        Profet_AcquireAll();
 
         Watchdog_ReportAlive(WATCHDOG_TASK_ACQUISITION);
         osDelay(10);
@@ -207,24 +204,34 @@ void StartAcquisitionTask(void const * argument)
 //Task telemetry . Send via can Current etc.
 void StartTelemetryTask(void const * argument)
 {
+    uint32_t lastTelemetry = 0;
+
     for(;;)
     {
-        //Global PDM status
-        CAN_SendPDMStatus();
-        //Outputs telemetry
-        CAN_SendHighOutputsStatus();
-        CAN_SendHighOutputsFaults();
-        CAN_SendMediumOutputsStatus();
-        CAN_SendMediumOutputsFaults();
-        CAN_SendLowOutputs1Status();
-        CAN_SendLow1OutputsFaults();
-        CAN_SendLowOutputs2Status();
-        CAN_SendLow2OutputsFaults();
+        //Telemetry frames every pdmParams.telemetryPeriod_ms
+        if((HAL_GetTick() - lastTelemetry) >= pdmParams.telemetryPeriod_ms)
+        {
+            lastTelemetry = HAL_GetTick();
+
+            //Global PDM status
+            CAN_SendPDMStatus();
+            //Outputs telemetry
+            CAN_SendHighOutputsStatus();
+            CAN_SendHighOutputsFaults();
+            CAN_SendMediumOutputsStatus();
+            CAN_SendMediumOutputsFaults();
+            CAN_SendLowOutputs1Status();
+            CAN_SendLow1OutputsFaults();
+            CAN_SendLowOutputs2Status();
+            CAN_SendLow2OutputsFaults();
+        }
+
+        //Keypad LEDs: sent on change, refreshed every 100 ms by Keypad_UpdateLEDs itself
         Keypad_UpdateLEDs();
         //BusWrench: answers, heartbeat
         CanNode_Process();
         Watchdog_ReportAlive(WATCHDOG_TASK_TELEMETRY);
-        osDelay(100);
+        osDelay(10);
     }
 }
 
@@ -241,98 +248,109 @@ void StartPowerManagerTask(void const * argument)
     static bool criticalVoltageShutdownActive = false;
     for(;;)
     {
+        //Same units as the parameters: 0.1 degC and mV
+        int32_t temp_dC = (int32_t)(Pdm_Temp * 10.0f);
+        int32_t batt_mV = (int32_t)(Batt_Sense * 1000.0f);
+
         //Default state
         pdmState = PDM_STATE_RUN;
 
         //Undervoltage warning
-        if(Batt_Sense < pdmConfig.underVoltageWarning_V)
+        if(batt_mV < pdmParams.battWarning_mV)
         {
             pdmState = PDM_STATE_UNDERVOLTAGE;
         }
 
         //Overtemperature warning
-        if(Pdm_Temp > pdmConfig.overTempWarning_C)
+        if(temp_dC > pdmParams.tempWarning_dC)
         {
             pdmState = PDM_STATE_OVERTEMP;
         }
 
         //Activate LOW thermal shutdown
-        if(Pdm_Temp > pdmConfig.overTempShutdownLow_C)
+        if(temp_dC > pdmParams.tempLowOff_dC)
         {
             lowThermalShutdownActive = true;
         }
 
         //Recover from LOW thermal shutdown
-        if(Pdm_Temp < pdmConfig.overTempLowRecovery_C)
+        if(temp_dC < pdmParams.tempLowOn_dC)
         {
             lowThermalShutdownActive = false;
         }
 
         //Activate MEDIUM thermal shutdown
-        if(Pdm_Temp > pdmConfig.overTempShutdownMedium_C)
+        if(temp_dC > pdmParams.tempMediumOff_dC)
         {
             mediumThermalShutdownActive = true;
         }
 
         //Recover from MEDIUM thermal shutdown
-        if(Pdm_Temp < pdmConfig.overTempMediumRecovery_C)
+        if(temp_dC < pdmParams.tempMediumOn_dC)
         {
             mediumThermalShutdownActive = false;
         }
 
         //Activate critical thermal shutdown
-        if(Pdm_Temp > pdmConfig.overTempCritical_C)
+        if(temp_dC > pdmParams.tempCriticalOff_dC)
         {
             criticalThermalShutdownActive = true;
         }
 
         //Recover from critical thermal shutdown
-        if(Pdm_Temp < pdmConfig.overTempCriticalRecovery_C)
+        if(temp_dC < pdmParams.tempCriticalOn_dC)
         {
             criticalThermalShutdownActive = false;
         }
 
         //Battery
         //Activate LOW voltage shutdown
-        if(Batt_Sense < pdmConfig.underVoltageShutdownLow_V)
+        if(batt_mV < pdmParams.battLowOff_mV)
         {
             lowVoltageShutdownActive = true;
         }
 
         //Recover from LOW voltage shutdown
-        if(Batt_Sense > pdmConfig.underVoltageLowRecovery_V)
+        if(batt_mV > pdmParams.battLowOn_mV)
         {
             lowVoltageShutdownActive = false;
         }
 
         //Activate MEDIUM voltage shutdown
-        if(Batt_Sense < pdmConfig.underVoltageShutdownMedium_V)
+        if(batt_mV < pdmParams.battMediumOff_mV)
         {
             mediumVoltageShutdownActive = true;
         }
 
         //Recover from MEDIUM voltage shutdown
-        if(Batt_Sense > pdmConfig.underVoltageMediumRecovery_V)
+        if(batt_mV > pdmParams.battMediumOn_mV)
         {
             mediumVoltageShutdownActive = false;
         }
 
         //Recover from Critical voltage
-        if(Batt_Sense < pdmConfig.underVoltageCritical_V)
+        if(batt_mV < pdmParams.battCriticalOff_mV)
         {
             criticalVoltageShutdownActive = true;
         }
 
-        if(Batt_Sense > pdmConfig.underVoltageCriticalRecovery_V)
+        if(batt_mV > pdmParams.battCriticalOn_mV)
         {
             criticalVoltageShutdownActive = false;
         }
 
 
         //Process all outputs
-        for(uint8_t i = 0; i < 9; i++)
+        for(uint8_t i = 0; i < NUM_Profet_OUTPUTS; i++)
         {
             ProfetChannel_t *channel = profetChannels[i];
+
+            //Output not used on this car: never switched on
+            if(!channel->params->used)
+            {
+                Profet_SetState(channel, false);
+                continue;
+            }
 
             //Skip hard-faulted outputs
             if(CHANNEL_HARD_FAULT(channel))
@@ -342,7 +360,7 @@ void StartPowerManagerTask(void const * argument)
             }
             //LOW thermal shutdown
             if(lowThermalShutdownActive &&
-               channel->priority == PDM_PRIORITY_LOW)
+               channel->params->priority == PDM_PRIORITY_LOW)
             {
                 Profet_SetState(channel, false);
                 continue;
@@ -350,7 +368,7 @@ void StartPowerManagerTask(void const * argument)
 
             //MEDIUM thermal shutdown
             if(mediumThermalShutdownActive &&
-               channel->priority >= PDM_PRIORITY_MEDIUM)
+               channel->params->priority >= PDM_PRIORITY_MEDIUM)
             {
                 Profet_SetState(channel, false);
                 continue;
@@ -366,7 +384,7 @@ void StartPowerManagerTask(void const * argument)
             //UnderVoltage protection
             //LOW voltage shutdown
             if(lowVoltageShutdownActive &&
-               channel->priority == PDM_PRIORITY_LOW)
+               channel->params->priority == PDM_PRIORITY_LOW)
             {
                 Profet_SetState(channel, false);
                 continue;
@@ -374,7 +392,7 @@ void StartPowerManagerTask(void const * argument)
 
             //MEDIUM voltage shutdown
             if(mediumVoltageShutdownActive &&
-               channel->priority >= PDM_PRIORITY_MEDIUM)
+               channel->params->priority >= PDM_PRIORITY_MEDIUM)
             {
                 Profet_SetState(channel, false);
                 continue;

@@ -4,6 +4,7 @@
 #include "main.h"
 #include <stdbool.h>
 #include "adc_manager.h"
+#include "pdm_params.h"
 /*
  * ============================================================================
  * PROFET MODELS
@@ -59,25 +60,28 @@ typedef enum
 
 typedef struct
 {
+    //Hardware: fixed by the PCB, set in pdm_config.c
     ProfetModel_t model;    //PROFET model type
     GPIO_TypeDef* enablePort; //Output enable GPIO
     uint16_t enablePin;
     ADC_Channel_t adcChannel; //ADC channel used for current sense
+    GPIO_TypeDef* dselPort; //Sense select pin of a dual-channel device, NULL for a single-channel device
+    uint16_t dselPin;
+    uint8_t dselChannel; //Device channel of this output: 0 = IN0, 1 = IN1 (dual-channel devices only)
     float kilis; //PROFET current sense ratio
     float rSense; //Current sense resistor value
-    float current_mA; //Current
-    float maxCurrent_mA; //MaxCurrent Limit
-    bool enabled; //1 if is ON
+
+    //Settings: limits, priority, key... (pdmParams.output[x], changed from BusWrench)
+    const OutputParams_t *params;
+
+    //Runtime state
+    float current_mA; //Measured current
+    bool enabled; //true if the output is ON
     ProfetFault_t faultType;
-    uint8_t priority; //Priority: Low-Mid-High
     bool requestedState; //Request for activation or deactivation
-    uint32_t enableTimestamp; //Timestamp for inrush current
-    float startupMaxCurrent_mA; //Inrush Current
-    uint32_t startupTime_ms; //Startup time
-    float shortCircuitCurrent_mA; //Short Circuit current detect
-    float openLoadThreshold_mA; //OpenLoad Threshold
-    uint32_t openLoadTimestamp; //OpenLoad timestamp
-    uint32_t shortCircuitTimestamp; //ShortCircuit timestamp
+    uint32_t enableTimestamp; //Time of the last switch-on (inrush time)
+    uint32_t openLoadTimestamp; //Start of the open load condition, 0 = none
+    uint32_t shortCircuitTimestamp; //Start of the short circuit condition, 0 = none
 } ProfetChannel_t;
 
 extern ProfetChannel_t profet_H1;
@@ -106,5 +110,6 @@ void Profet_UpdateCurrent(ProfetChannel_t *channel); //Update measured current
 float Profet_GetTotalCurrent_mA(void); //Get TotalCurrent
 void Profet_CheckFaults(ProfetChannel_t *channel); //Check Fault
 void Profet_ResetFault(ProfetChannel_t *channel); //Reset fault
+void Profet_AcquireAll(void); //Measure all outputs and check their faults (dual-channel sense handled here)
 
 #endif

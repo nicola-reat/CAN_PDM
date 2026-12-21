@@ -2,7 +2,6 @@
 #define APP_DESC_H
 
 #include "boot_layout.h"    //AppDesc_t, APP_DESC_MAGIC, APP_PROJECT_NAME
-#include "pdm_config.h"     //PDM_CAN_ADDRESS (0x30 for PDM_1, 0x31 for PDM_2)
 
 /*
  * ============================================================================
@@ -21,12 +20,13 @@
 #define FW_VERSION_PATCH    0
 
 /*
- * Node ID of the BusWrench protocol: the same number as the J1939 address
- * of the PDM (pdm_config.h), so one board has one number everywhere.
+ * Node ID written in the identity card: 0 = "any PDM".
+ * The same firmware file goes into PDM_1 and PDM_2: the real node of a board
+ * is a parameter (pdmParams.nodeId), stored in its FRAM.
  *   PDM_1 -> 0x30 -> commands 0x630, answers 0x6B0, data 0x730
  *   PDM_2 -> 0x31 -> commands 0x631, answers 0x6B1, data 0x731
  */
-#define PDM_NODE_ID         PDM_CAN_ADDRESS
+#define APP_NODE_ANY        0
 
 //The identity card itself (app_desc.c), placed at 0x08020200 by the linker
 extern const AppDesc_t appDesc;

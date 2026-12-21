@@ -4,9 +4,11 @@
 #include "can_manager.h"        //CAN_Transmit
 #include "can_update_proto.h"   //BusWrench protocol codes
 #include "boot_layout.h"        //Shared RAM, slots, AppDesc_t
-#include "app_desc.h"           //appDesc, version, PDM_NODE_ID
+#include "app_desc.h"           //appDesc, version
 #include "profet.h"             //profetChannels, Profet_SetState
 #include "pdm_config.h"         //Pdm_Temp
+#include "pdm_params.h"         //pdmParams
+#include "params_access.h"      //PARAM_READ / WRITE / SAVE / RESET
 #include "FreeRTOS.h"
 #include "task.h"               //vTaskSuspendAll
 #include <string.h>
@@ -51,7 +53,7 @@ static void Reply(const uint8_t *data, uint8_t len)
     uint8_t buffer[8] = {0};
 
     memcpy(buffer, data, len);
-    header.StdId = CANUPD_ID_REPLY(PDM_NODE_ID);
+    header.StdId = CANUPD_ID_REPLY(Params_GetActiveNode());
     header.IDE = CAN_ID_STD;
     header.RTR = CAN_RTR_DATA;
     header.DLC = len;
@@ -70,7 +72,7 @@ static void Node_SafeReset(void)
 {
     vTaskSuspendAll();      //No other task may switch an output on again
 
-    for(uint8_t i = 0; i < 9; i++)
+    for(uint8_t i = 0; i < NUM_Profet_OUTPUTS; i++)
     {
         Profet_SetState(profetChannels[i], false);
     }
@@ -242,6 +244,77 @@ static void Send_Details(void)
 
 
 /* ============================================================================
+ * PARAMETERS (pdm_param_ids.h)
+ * ============================================================================
+ *   READ   30 param index           -> B0 param index 0 v0 v1 v2 v3
+ *                                      or B1 30 param status (error)
+ *   WRITE  31 param index 0 v0..v3  -> B1 31 param status
+ *   SAVE   32                       -> B1 32 0 status
+ *   RESET  33                       -> B1 33 0 status
+ * A write works at once, in RAM; SAVE keeps it after a power loss.
+ */
+static void Send_ParamAck(uint8_t cmd, uint8_t param, uint8_t status)
+{
+    uint8_t d[4] = { CANUPD_MSG_PARAM_ACK, cmd, param, status };
+    Reply(d, sizeof(d));
+}
+
+static void Node_ProcessParam(const NodeFrame_t *f)
+{
+    uint8_t cmd = f->data[0];
+    uint8_t param = (f->len > 1u) ? f->data[1] : 0u;
+    uint8_t index = (f->len > 2u) ? f->data[2] : 0u;
+    uint32_t value = 0;
+    uint8_t status;
+
+    switch(cmd)
+    {
+        case CANUPD_CMD_PARAM_READ:
+            if(f->len < 3u)
+            {
+                Send_ParamAck(cmd, param, CANUPD_ST_INVALID);
+                break;
+            }
+            status = Params_Read(param, index, &value);
+            if(status == CANUPD_ST_OK)
+            {
+                uint8_t d[8] = { CANUPD_MSG_PARAM_VALUE, param, index, 0,
+                                 (uint8_t)value, (uint8_t)(value >> 8),
+                                 (uint8_t)(value >> 16), (uint8_t)(value >> 24) };
+                Reply(d, sizeof(d));
+            }
+            else
+            {
+                Send_ParamAck(cmd, param, status);
+            }
+            break;
+
+        case CANUPD_CMD_PARAM_WRITE:
+            if(f->len < 8u)
+            {
+                Send_ParamAck(cmd, param, CANUPD_ST_INVALID);
+                break;
+            }
+            value = (uint32_t)f->data[4] | ((uint32_t)f->data[5] << 8) |
+                    ((uint32_t)f->data[6] << 16) | ((uint32_t)f->data[7] << 24);
+            Send_ParamAck(cmd, param, Params_Write(param, index, value));
+            break;
+
+        case CANUPD_CMD_PARAM_SAVE:
+            Send_ParamAck(cmd, 0, Params_SaveAll());
+            break;
+
+        case CANUPD_CMD_PARAM_RESET:
+            Send_ParamAck(cmd, 0, Params_FactoryReset());
+            break;
+
+        default:
+            break;
+    }
+}
+
+
+/* ============================================================================
  * ONE RECEIVED FRAME
  * ============================================================================ */
 
@@ -258,7 +331,7 @@ static void Node_ProcessFrame(const NodeFrame_t *f)
     }
 
     //Only commands for this node (file data is handled by the bootloader)
-    if(f->id != CANUPD_ID_CMD(PDM_NODE_ID) || f->len == 0)
+    if(f->id != CANUPD_ID_CMD(Params_GetActiveNode()) || f->len == 0)
     {
         return;
     }
@@ -303,12 +376,8 @@ static void Node_ProcessFrame(const NodeFrame_t *f)
         case CANUPD_CMD_PARAM_WRITE:
         case CANUPD_CMD_PARAM_SAVE:
         case CANUPD_CMD_PARAM_RESET:
-        {
-            //Parameters come later (FRAM): for now "unknown"
-            uint8_t d[4] = { CANUPD_MSG_PARAM_ACK, f->data[0], (f->len > 1u) ? f->data[1] : 0u, CANUPD_ST_UNKNOWN };
-            Reply(d, sizeof(d));
+            Node_ProcessParam(f);
             break;
-        }
 
         default:
             break;      //BEGIN, CRC, BLOCK_END, FINISH, ABORT: only in the bootloader
@@ -341,6 +410,12 @@ void CanNode_OnFrame(uint32_t stdId, const uint8_t *data, uint8_t len)
 //Every 100 ms from the telemetry task
 void CanNode_Process(void)
 {
+    //Tell the bootloader our node (it cannot read the FRAM). It is the node in
+    //use now: after ENTER_BOOT the bootloader answers BusWrench with the same one.
+    uint8_t node = Params_GetActiveNode();
+    BOOT_SHARED->nodeId = node;
+    BOOT_SHARED->nodeIdCheck = (uint8_t)~node;
+
     //Frames received from BusWrench
     while(rxTail != rxHead)
     {

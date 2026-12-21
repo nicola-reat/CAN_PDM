@@ -1,6 +1,0 @@
-../Core/Src/boot_can.c:35:6:BootCan_Start	3
-../Core/Src/boot_can.c:74:6:BootCan_Stop	1
-../Core/Src/boot_can.c:90:6:HAL_CAN_RxFifo0MsgPendingCallback	8
-../Core/Src/boot_can.c:128:6:BootCan_Receive	3
-../Core/Src/boot_can.c:154:6:BootCan_Send	5
-../Core/Src/boot_can.c:195:6:BootCan_WaitTxDone	3

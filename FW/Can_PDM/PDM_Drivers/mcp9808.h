@@ -15,10 +15,10 @@
 
 #define MCP9808_ADDR                    (0x18 << 1) //I2c address
 
-#define MCP9808_UPPER_TEMP_LIMIT        80.0f //Upper temperature limit:The ALERT output is asserted when the temperature reaches this value.
-#define MCP9808_CRITICAL_TEMP_LIMIT     100.0f //Critical temperature limit:This threshold is configured in the MCP9808 but is not used to control he external ALERT LED.
 /*
- * Critical temperature limit:
+ * The ALERT LED threshold, its hysteresis and the critical limit are
+ * parameters (pdmParams.tempAlertLed_dC, tempAlertHyst, tempCriticalOff_dC)
+ * and are passed to MCP9808_Init().
  */
 
 
@@ -137,8 +137,12 @@ typedef struct
  * Checks the device ID, configures the resolution, sets the temperature
  * limits and configures the ALERT output.
  *
+ * upperLimit     ALERT LED ON at this temperature (degC)
+ * criticalLimit  TCRIT register (degC), not used by the LED
+ * hysteresis     MCP9808_HYSTERESIS_0C / _1_5C / _3C / _6C
+ *
  */
-HAL_StatusTypeDef MCP9808_Init(float upperLimit, float criticalLimit);
+HAL_StatusTypeDef MCP9808_Init(float upperLimit, float criticalLimit, uint16_t hysteresis);
 
 /*
  * Check MCP9808 manufacturer and device ID.
@@ -177,5 +181,3 @@ HAL_StatusTypeDef MCP9808_SetCriticalLimit(float temperature);
 HAL_StatusTypeDef MCP9808_GetStatus(MCP9808_Status_t *status);
 
 #endif
-
-
