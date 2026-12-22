@@ -6,7 +6,7 @@
   <img alt="MCU" src="https://img.shields.io/badge/MCU-STM32F446RET6-03234B?style=for-the-badge&logo=stmicroelectronics&logoColor=white">
   <img alt="Firmware" src="https://img.shields.io/badge/firmware-1.1.0-22C55E?style=for-the-badge">
   <img alt="RTOS" src="https://img.shields.io/badge/RTOS-FreeRTOS-5aa02c?style=for-the-badge">
-  <img alt="CAN" src="https://img.shields.io/badge/CAN-250%20kbit%2Fs-d6a04a?style=for-the-badge">
+  <img alt="CAN" src="https://img.shields.io/badge/CAN-125%E2%80%931000%20kbit%2Fs-d6a04a?style=for-the-badge">
   <img alt="PCB" src="https://img.shields.io/badge/PCB-Altium%20Designer-A5915F?style=for-the-badge&logo=altiumdesigner&logoColor=white">
   <img alt="License" src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge">
 </p>
@@ -35,10 +35,14 @@
 ---
 
 <p align="center">
-  <img src="Docs/images/pcb_top.png" alt="CAN PDM – top copper and silkscreen" width="49%">
-  <img src="Docs/images/pcb_bottom.png" alt="CAN PDM – bottom copper, seen from below" width="49%">
+  <img src="Docs/images/3d/pcb_iso.png" alt="CAN PDM V1 – 3D view of the assembled board" width="100%">
+</p>
+
+<p align="center">
+  <img src="Docs/images/3d/enclosure_closed.png" alt="CAN PDM in its enclosure" width="49%">
+  <img src="Docs/images/3d/enclosure_open.png" alt="CAN PDM on the base, cover removed, with the bus bar" width="49%">
   <br>
-  <sub>Top and bottom layers of the V1 board, rendered from the Altium production outputs.</sub>
+  <sub>V1 board and enclosure, rendered from the STEP model (<code>PCB/3d/</code>) and the case files (<code>3D/</code>).</sub>
 </p>
 
 <!--
@@ -63,9 +67,10 @@
 | 🛡️ **Per-channel faults** | Overcurrent, short circuit and open load, with a separate inrush limit at switch-on |
 | 🌡️ **Load shedding** | Outputs switched off by priority on over-temperature or under-voltage, with hysteresis and automatic recovery |
 | 🎛️ **Keypad control** | Blink Marine CAN keypad: toggle outputs, reset faults, colour-coded LED feedback |
+| ⚙️ **Set up from BusWrench** | Names, limits, priorities, keys, thresholds, node and CAN speed edited from the PC, saved in FRAM. Outputs can be switched from BusWrench for testing |
 | 💡 **On-board diagnostics** | One bicolour LED per output with blink codes, plus CAN TX/RX LEDs |
 | 📡 **Full telemetry** | Status, currents and fault codes on CAN every 100 ms, DBC files for SavvyCAN included |
-| 🔁 **Two boards, one bus** | Identical hardware; `PDM_ID` gives each board its own CAN identity |
+| 🔁 **One firmware, two boards** | Identical hardware and firmware; node, telemetry IDs and outputs come from the parameters in FRAM |
 | 🔄 **Update over CAN** | CAN bootloader: new firmware from BusWrench, backup copy and rollback, no BOOT0 button |
 | 🐕 **Watchdog** | Refreshed only when every critical task is alive; firmware not restarted after 3 crashes in a row |
 
@@ -102,13 +107,13 @@ A key press goes out on the bus and reaches both PDMs. Each board checks its own
 | Status LEDs | PCAL6524 I/O expander (I²C) |
 | Programming | SWD (ST-Link) once for the bootloader, then over CAN · USB DFU still on the board |
 | Supply | 12 V vehicle battery |
-| Memory | FRAM FM24CL16B, 2 KB, I²C (not used by the firmware yet) |
+| Memory | FRAM FM24CL16B, 2 KB, I²C: all the parameters, two copies with CRC32 |
 | Extra I/O | 4 digital + 4 analog inputs (not used by the firmware yet) |
 
 </td>
 <td width="45%">
-<img src="Docs/images/cover.png" alt="Enclosure cover, 3D model">
-<p align="center"><sub>Enclosure cover (<code>3D/Cover.stl</code>)</sub></p>
+<img src="Docs/images/3d/enclosure_exploded.png" alt="Exploded view: base, board, bus bar, cover">
+<p align="center"><sub>Base, board, bus bar and cover (<code>3D/</code>)</sub></p>
 </td>
 </tr>
 </table>
@@ -116,6 +121,20 @@ A key press goes out on the bus and reaches both PDMs. Each board checks its own
 - **PCB:** Altium Designer project in [`PCB/CAN_PDM/`](PCB/CAN_PDM/). Schematics and assembly drawings as PDF, BOM and Gerbers are in [`PCB/CAN_PDM/Project Outputs for CAN_PDM/Generate Files/`](PCB/CAN_PDM/Project%20Outputs%20for%20CAN_PDM/Generate%20Files/).
 - **Mechanics:** case, cover and bus bar in [`3D/`](3D/); STEP model of the assembled board in [`PCB/3d/`](PCB/3d/).
 - **Wiring:** what each output drives on the car, for both boards, is in [`Docs/`](Docs/).
+
+### 3D views and copper layers
+
+<p align="center">
+  <img src="Docs/images/3d/pcb_top.png" alt="Top view of the assembled board" width="49%">
+  <img src="Docs/images/3d/pcb_rear.png" alt="Board seen from the rear, connector side" width="49%">
+</p>
+
+<p align="center">
+  <img src="Docs/images/pcb_top.png" alt="CAN PDM – top copper and silkscreen" width="49%">
+  <img src="Docs/images/pcb_bottom.png" alt="CAN PDM – bottom copper, seen from below" width="49%">
+  <br>
+  <sub>Top and bottom layers of the V1 board, from the Altium production outputs.</sub>
+</p>
 
 ### Thermal & current-density analysis
 
@@ -129,7 +148,7 @@ The high-current paths were checked with a DC-drop simulation before manufacturi
 
 ## ⚡ Outputs
 
-The limits below are the ones currently set in the firmware. They are deliberately wide and still to be tuned for each load.
+The limits below are the factory values of PDM_1. Every value (and the name, priority and key of each output) can be changed from BusWrench and is saved in the FRAM of the board.
 
 | Group | Outputs | Device | Continuous | Inrush (time) | Short-circuit | Open load | Priority |
 |---|:---:|---|:---:|:---:|:---:|:---:|:---:|
@@ -160,7 +179,7 @@ Current checks run every 10 ms, and only while the output is on.
 | **Short circuit** | Current above the short-circuit threshold for 50 ms | Output off, fault **latched** |
 | **Open load** | Current below the open-load threshold for 200 ms, checked from 500 ms after switch-on | Reported only, output stays on, clears by itself |
 
-**Resetting a latched fault:** press the output's key. The fault is cleared and the output is switched on again; if the cause is still there, it trips again.
+**Resetting a latched fault:** press the output's key, or click the output state in BusWrench. The fault is cleared and the output is switched on again; if the cause is still there, it trips again.
 
 ### Load shedding
 
@@ -222,14 +241,13 @@ Blink sequence, ~1 s pause, repeat.
 
 | Bitrate | Cycle | Byte order | Units |
 |:---:|:---:|:---:|:---:|
-| **250 kbit/s** | 100 ms | Little-endian | A · V · °C |
+| **250 kbit/s** (125 / 500 / 1000 selectable) | 100 ms (adjustable) | Little-endian | A · V · °C |
 
 | Message | Dir | PDM_1 | PDM_2 |
 |---|:---:|:---:|:---:|
 | PDM status (heartbeat, state, total current, battery, temperature) | TX | `0x300` | `0x400` |
 | Fault types H / M / L1–L2 / L3–L4 | TX | `0x301`–`0x304` | `0x401`–`0x404` |
 | Outputs status + current H / M / L1–L2 / L3–L4 | TX | `0x310`–`0x313` | `0x410`–`0x413` |
-| Output command (bench testing, to be removed) | RX | `0x200` | `0x200` |
 | Keypad key event | RX | `0x18EFFF21` | `0x18EFFF21` |
 | Keypad LED / brightness | TX | `0x18EF2130` | `0x18EF2131` |
 | BusWrench commands / replies / file data | RX / TX / RX | `0x630` / `0x6B0` / `0x730` | `0x631` / `0x6B1` / `0x731` |
@@ -239,6 +257,8 @@ Blink sequence, ~1 s pause, repeat.
 | Keypad | `0x21` |
 | PDM_1 | `0x30` |
 | PDM_2 | `0x31` |
+
+The node, the first telemetry ID, the keypad address and the CAN speed are parameters: the table shows the values used on the car. A new board starts as node `0x30` with telemetry from `0x300`.
 
 📘 Full byte layouts and scaling: [`FW/Doc/CAN/Can_doc_Readme.md`](FW/Doc/CAN/Can_doc_Readme.md)
 🗂️ DBC files for SavvyCAN: [`FW/Dbc_Database/`](FW/Dbc_Database/)
@@ -256,14 +276,17 @@ flowchart TB
       LED["Output LEDs · 50 ms<br/>PCAL6524 blink codes"]
       CLED["CAN LEDs · 25 ms<br/>TX / RX activity"]
     end
-    ISR["CAN RX interrupt<br/>keypad, 0x200, BusWrench"] --> PWR
+    ISR["CAN RX interrupt<br/>keypad, BusWrench"] --> PWR
     ISR --> TEL
     ACQ --> PWR
 ```
 
 | File | Role |
 |---|---|
-| `pdm_config.c/.h` | Board identity (`PDM_ID`), thresholds, per-channel limits |
+| `pdm_config.c/.h` | Board description: pins, ADC channels, PROFET devices |
+| `pdm_params.c/.h` | All the parameters, factory values and range checks |
+| `params_access.c/.h` | Parameter read / write / save / factory reset from BusWrench, output command |
+| `params_store.c/.h`, `fram.c/.h` | Two copies in FRAM with CRC32, newest valid copy loaded at start-up |
 | `profet.c/.h` | Output switching, current measurement, fault detection |
 | `can_manager.c/.h` | CAN filters, RX handling, telemetry frames |
 | `keypad_manager.c/.h` | Key-to-output mapping, keypad LEDs and brightness |
@@ -288,18 +311,15 @@ The firmware is split in two STM32CubeIDE projects:
 On a new board:
 
 1. Build **Can_PDM_Bootloader** and flash it with the ST-Link.
-2. In `PDM_Drivers/pdm_config.h` set the board identity:
-   ```c
-   #define PDM_ID PDM_1   // or PDM_2
-   ```
-3. Build **Can_PDM** and flash it with the ST-Link. The bootloader starts it at once, no reset needed.
+2. Build **Can_PDM** and flash it with the ST-Link. The bootloader starts it at once, no reset needed.
+3. With the new board **alone on the bus**, open it in BusWrench (it answers as node `0x30`) and set its node, telemetry ID and outputs on the configuration page.
 
-From then on the firmware is updated over CAN.
+From then on the firmware is updated over CAN. The same `Can_PDM.bin` goes on both boards.
 
 Before a release, set the version in `PDM_Drivers/app_desc.h` (`FW_VERSION_MAJOR / MINOR / PATCH`). The build writes `Debug/Can_PDM.bin`: that is the file for BusWrench.
 
 > [!IMPORTANT]
-> Each board must be built with its own `PDM_ID`. Two boards with the same ID on one bus will clash. The bootloader refuses a file built for the other PDM.
+> Two boards with the same node on one bus will clash: give each PDM its own node before connecting the second one.
 
 ## 🔄 Update over CAN
 
@@ -320,7 +340,8 @@ The PDM has its own CAN bootloader, with the same protocol as CAN_GAUGE, so [Bus
 - **Transfer stopped** (cable, PC closed, cancel): after 10 s without data the old firmware starts again.
 - **Bootloader entered, no update**: back to the firmware after 30 s.
 - **Power lost during the copy**: each slot ends with a size + CRC32 trailer written after the data; a broken firmware is repaired at start-up from DOWNLOAD or BACKUP.
-- **Wrong file**: no PDM identity card, or built for the other PDM → refused.
+- **Wrong file**: no CAN_PDM identity card → refused.
+- **CAN speed**: after "Enter bootloader" or a crash the bootloader listens at the speed of the firmware; without a firmware it uses 250 kbit/s.
 - **Firmware keeps crashing**: after 3 watchdog resets in a row it is not started again; the board waits for a new firmware.
 - **Previous version**: from BusWrench, the BACKUP firmware is put back (rollback).
 
@@ -332,7 +353,7 @@ The PDM has its own CAN bootloader, with the same protocol as CAN_GAUGE, so [Bus
 ```
 .
 ├── 3D/                       Case, cover and bus bar models
-├── Docs/                     Output wiring of PDM_1 and PDM_2 on the car
+├── Docs/                     Output wiring of PDM_1 and PDM_2, images and 3D renders
 ├── FW/
 │   ├── Bootloader/
 │   │   └── Can_PDM_Bootloader/   STM32CubeIDE CAN bootloader project
@@ -352,10 +373,11 @@ The PDM has its own CAN bootloader, with the same protocol as CAN_GAUGE, so [Bus
 - [x] Per-channel protection, load shedding, keypad and CAN telemetry
 - [x] Watchdog on the critical tasks
 - [x] CAN bootloader: firmware update and rollback from BusWrench (tested on the bench)
-- [ ] One firmware for both boards: node and settings stored in the FRAM
-- [ ] Parameter setup over CAN from BusWrench (outputs, limits, CAN speed), keypad on its own page
-- [ ] Configurable outputs, with blinking done by the firmware (hazard lights)
-- [ ] Remove the `0x200` bench-test command
+- [x] One firmware for both boards: node and settings stored in the FRAM
+- [x] Parameter setup over CAN from BusWrench (outputs, limits, CAN speed), keypad on its own page
+- [x] Outputs switched from BusWrench, FRAM state and erase on the Details page
+- [x] Remove the `0x200` bench-test command
+- [ ] Output modes: automatic retry, momentary key, blinking done by the firmware (hazard lights)
 - [ ] Digital and analog inputs (0–5 V sensors)
 - [ ] Per-channel PROFET diagnostics (thermal, selectable sense on dual channels)
 
