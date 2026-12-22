@@ -187,6 +187,8 @@ static uint32_t Boot_ReadSharedState(void)
         sh->magic = BOOT_SHARED_MAGIC;
         sh->request = BOOT_REQ_NONE;
         sh->crashCount = 0;
+        sh->nodeId = 0;             //Unknown until the firmware writes it
+        sh->nodeIdCheck = 0;
     }
 
     //One more watchdog reset in a row
@@ -202,10 +204,21 @@ static uint32_t Boot_ReadSharedState(void)
     return request;
 }
 
-//Node ID: from the descriptor of the firmware in flash (APP, then DOWNLOAD, then BACKUP)
+//Node ID, in this order:
+//  1. written by the firmware in the shared RAM (firmware with the node in the FRAM)
+//  2. from the descriptor of a firmware in flash (APP, then DOWNLOAD, then BACKUP)
+//  3. rescue node 0x7F
 static uint8_t Boot_ChooseNode(void)
 {
     const uint32_t slots[3] = { APP_ADDR, DOWNLOAD_ADDR, BACKUP_ADDR };
+    uint8_t shared = BOOT_SHARED->nodeId;
+
+    if(BOOT_SHARED->magic == BOOT_SHARED_MAGIC &&
+       BOOT_SHARED->nodeIdCheck == (uint8_t)~shared &&
+       shared >= 1u && shared < BOOT_RESCUE_NODE)
+    {
+        return shared;
+    }
 
     for(uint32_t i = 0; i < 3u; i++)
     {
