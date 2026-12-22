@@ -119,6 +119,10 @@ typedef struct
  * bootloader, which cannot read the FRAM, answers BusWrench with the same
  * node after a reset. nodeIdCheck = ~nodeId tells a real value from random
  * RAM. After a power loss the node is unknown until the firmware starts.
+ *
+ * The CAN speed is passed the same way: after ENTER_BOOT the bootloader
+ * listens at the speed of the firmware. At power on, or when the value is
+ * not valid, it uses BOOT_CAN_CODE_DEFAULT (250 kbit/s).
  */
 #define BOOT_SHARED_ADDR        0x2001FFF0u     //Last 16 bytes of the 128 KB RAM
 #define BOOT_SHARED_MAGIC       0x52414853u     //"SHAR": the content is valid (not random RAM at power on)
@@ -130,9 +134,18 @@ typedef struct
     uint8_t  crashCount;        //Watchdog resets in a row (cleared by a healthy firmware)
     uint8_t  nodeId;            //Node ID of the running firmware, 0 = unknown
     uint8_t  nodeIdCheck;       //~nodeId when nodeId is valid
-    uint8_t  reserved;
+    uint8_t  canBitrate;        //CAN speed of the running firmware, BOOT_CAN_CODE_..., 0 = unknown
     uint32_t resetReason;       //CANUPD_RST_... of the last reset, for the firmware
 } BootShared_t;                 //16 bytes, same size as before
+
+/*
+ * CAN speed code: kbit/s divided by 125 -> 1 = 125, 2 = 250, 4 = 500, 8 = 1000.
+ * APB1 = 42 MHz, 14 time quanta per bit (1 + 11 + 2, sample point 85.7 %):
+ * prescaler = 42 MHz / (14 x speed) = 24 / code.
+ */
+#define BOOT_CAN_CODE_DEFAULT   2u                                  //250 kbit/s
+#define BOOT_CAN_CODE_VALID(c)  ((c) == 1u || (c) == 2u || (c) == 4u || (c) == 8u)
+#define BOOT_CAN_PRESCALER(c)   (24u / (uint32_t)(c))
 
 //Access to the shared RAM: BOOT_SHARED->request, BOOT_SHARED->crashCount, ...
 //volatile: always read the real memory (another program writes it too)

@@ -14,7 +14,8 @@
  * signed fields (int16) are sign-extended to 32 bits.
  *
  * Numbers start at 0x50: they never overlap the CAN_GAUGE ones (0x01 ... 0x4F).
- * CANUPD_PAR_NODE_ID (0x04) is shared by every board.
+ * CANUPD_PAR_NODE_ID (0x04) and CANUPD_PAR_CAN_BITRATE (0x0A, kbit/s) are
+ * shared by every board: saved at once, used from the next start.
  *
  * index:
  *   global parameters   0
@@ -104,5 +105,14 @@
 #define PDM_PAR_INFO_SEQUENCE       0xF1    //Save counter of the copy in use
 #define PDM_PAR_INFO_VERSION        0xF2    //PARAMS_VERSION
 #define PDM_PAR_INFO_ACTIVE_NODE    0xF3    //Node in use now (NODE_ID is the one for the next boot)
+
+/* ---------- Maintenance (write only, global) ---------- */
+#define PDM_PAR_FRAM_ERASE          0xF8    //Write PDM_FRAM_ERASE_KEY: both FRAM copies erased,
+                                            //factory values (node included) at the next start
+#define PDM_FRAM_ERASE_KEY          0x45524153u     //"ERAS": any other value is refused
+
+/* ---------- Output command (write only, index = output, not saved) ---------- */
+#define PDM_PAR_OUTPUT_CMD          0xF9    //0 = OFF, 1 = ON (an output in fault is reset and
+                                            //switched on, as with a key press)
 
 #endif

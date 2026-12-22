@@ -44,6 +44,7 @@ extern volatile bool canRxActivity;
 
 //CAN manager initialization
 void CAN_Manager_Init(void);
+uint8_t CAN_Manager_GetCanCode(void);      //CAN speed in use: kbit/s / 125 (1, 2, 4, 8)
 
 // Process received CAN message
 void CAN_ProcessMessage(CAN_RxHeaderTypeDef *rxHeader,uint8_t *rxData);

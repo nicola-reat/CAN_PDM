@@ -5,6 +5,7 @@
 #include "can_update_proto.h"
 #include "mcp9808.h"
 #include "keypad_manager.h"
+#include "profet.h"              //profetChannels, output command
 #include "cmsis_os.h"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -319,6 +320,11 @@ uint8_t Params_Read(uint8_t param, uint8_t index, uint32_t *value)
             *value = pdmParams.nodeId;
             return CANUPD_ST_OK;
 
+        case CANUPD_PAR_CAN_BITRATE:        //Speed for the next start, in kbit/s
+            if(index != 0u) return CANUPD_ST_UNKNOWN;
+            *value = (uint32_t)Params_CanCode(&pdmParams) * 125u;
+            return CANUPD_ST_OK;
+
         case PDM_PAR_INFO_SOURCE:
             if(index != 0u) return CANUPD_ST_UNKNOWN;
             *value = (uint32_t)Store_GetSource();
@@ -429,6 +435,54 @@ uint8_t Params_Write(uint8_t param, uint8_t index, uint32_t value)
         }
         return CANUPD_ST_OK;
     }
+    else if(param == CANUPD_PAR_CAN_BITRATE)
+    {
+        //Saved at once, used from the next start (the bus keeps working until then)
+        if(index != 0u || (value != 125u && value != 250u && value != 500u && value != 1000u))
+        {
+            return CANUPD_ST_INVALID;
+        }
+
+        uint8_t oldCode = pdmParams.canBitrate;
+        pdmParams.canBitrate = (uint8_t)(value / 125u);
+        if(!Store_Save(&pdmParams))
+        {
+            pdmParams.canBitrate = oldCode;
+            return CANUPD_ST_FLASH;
+        }
+        return CANUPD_ST_OK;
+    }
+    else if(param == PDM_PAR_OUTPUT_CMD)
+    {
+        //Same as a key press: the keypad LED follows and the key still works.
+        //Load shedding and the protections keep priority over this command.
+        if(index >= PARAMS_NUM_OUTPUTS || value > 1u)
+        {
+            return CANUPD_ST_INVALID;
+        }
+
+        ProfetChannel_t *channel = profetChannels[index];
+        if(!channel->params->used)
+        {
+            return CANUPD_ST_INVALID;
+        }
+
+        if(value == 1u && CHANNEL_FAULTED(channel))
+        {
+            Profet_ResetFault(channel);
+        }
+        channel->requestedState = (value == 1u);
+        return CANUPD_ST_OK;
+    }
+    else if(param == PDM_PAR_FRAM_ERASE)
+    {
+        //Only with the key: a wrong frame never erases the settings
+        if(index != 0u || value != PDM_FRAM_ERASE_KEY)
+        {
+            return CANUPD_ST_INVALID;
+        }
+        return Store_Erase() ? CANUPD_ST_OK : CANUPD_ST_FLASH;
+    }
     else
     {
         return CANUPD_ST_UNKNOWN;     //Unknown, or read-only information
@@ -484,6 +538,7 @@ uint8_t Params_FactoryReset(void)
     trial.nodeId = pdmParams.nodeId;
     trial.telemetryBaseId = pdmParams.telemetryBaseId;
     trial.keypadAddress = pdmParams.keypadAddress;
+    trial.canBitrate = pdmParams.canBitrate;
 
     memcpy(&pdmParams, &trial, sizeof(PdmParams_t));
     Params_ApplyHardware();

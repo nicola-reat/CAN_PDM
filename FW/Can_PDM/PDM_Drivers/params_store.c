@@ -30,6 +30,10 @@ static StoreSource_t source = STORE_SRC_FACTORY_ERROR;
 static uint32_t sequence = 0;       //Sequence of the copy in use
 static uint8_t newestCopy = 1;      //Copy in use (the next save goes into the other one)
 
+//State and sequence of each copy, as found at start-up and after every save
+static CopyState_t copyState[2] = { COPY_EMPTY, COPY_EMPTY };
+static uint32_t copySequence[2] = { 0, 0 };
+
 //Read buffer: static, so it does not use the stack of the calling task
 static PdmParams_t readBuffer;
 
@@ -135,6 +139,12 @@ StoreSource_t Store_Load(PdmParams_t *p)
     valid[0] = Store_ReadCopy(0, p, &header[0], &blank[0]);             //Copy A straight into p
     valid[1] = Store_ReadCopy(1, &readBuffer, &header[1], &blank[1]);   //Copy B aside
 
+    for(uint8_t i = 0; i < 2u; i++)
+    {
+        copyState[i] = valid[i] ? COPY_VALID : blank[i] ? COPY_EMPTY : COPY_DAMAGED;
+        copySequence[i] = valid[i] ? header[i].sequence : 0u;
+    }
+
     if(valid[0] && valid[1])
     {
         //Both good: the newer one wins
@@ -203,6 +213,10 @@ bool Store_Save(const PdmParams_t *p)
     header.sequence = sequence + 1u;
     header.crc = Store_Crc32((const uint8_t *)p, sizeof(PdmParams_t));
 
+    //From here the old content of this copy is being overwritten
+    copyState[copy] = COPY_DAMAGED;
+    copySequence[copy] = 0;
+
     //Data first, header last: a copy cut in the middle has an old or wrong header
     if(FRAM_Write(addr + sizeof(StoreHeader_t), (const uint8_t *)p, sizeof(PdmParams_t)) != HAL_OK)
     {
@@ -222,6 +236,8 @@ bool Store_Save(const PdmParams_t *p)
         return false;
     }
 
+    copyState[copy] = COPY_VALID;
+    copySequence[copy] = header.sequence;
     sequence = header.sequence;
     newestCopy = copy;
     source = (copy == 0) ? STORE_SRC_COPY_A : STORE_SRC_COPY_B;
@@ -237,4 +253,58 @@ StoreSource_t Store_GetSource(void)
 uint32_t Store_GetSequence(void)
 {
     return sequence;
+}
+
+
+/*
+ * ============================================================================
+ * Copy information (Details page of BusWrench)
+ * ============================================================================
+ */
+void Store_GetCopyInfo(uint8_t copy, CopyState_t *state, uint32_t *seq)
+{
+    copy &= 1u;
+    *state = copyState[copy];
+    *seq = copySequence[copy];
+}
+
+uint8_t Store_GetCopyInUse(void)
+{
+    if(source == STORE_SRC_COPY_A) return 0;
+    if(source == STORE_SRC_COPY_B) return 1;
+    return 0xFF;
+}
+
+
+/*
+ * ============================================================================
+ * Store_Erase
+ * ============================================================================
+ *
+ * Writes 0x00 over the whole FRAM: both copies become "empty", as on a new
+ * board. The parameters in RAM do not change: the factory values are used
+ * from the next start (BusWrench restarts the board right after).
+ */
+bool Store_Erase(void)
+{
+    static const uint8_t zeros[64] = { 0 };
+    bool ok = true;
+
+    for(uint16_t addr = 0; addr < FRAM_SIZE; addr += sizeof(zeros))
+    {
+        if(FRAM_Write(addr, zeros, sizeof(zeros)) != HAL_OK)
+        {
+            ok = false;
+            break;
+        }
+    }
+
+    copyState[0] = ok ? COPY_EMPTY : COPY_DAMAGED;
+    copyState[1] = ok ? COPY_EMPTY : COPY_DAMAGED;
+    copySequence[0] = 0;
+    copySequence[1] = 0;
+    sequence = 0;
+    newestCopy = 1;                 //The next save goes into copy A
+    source = ok ? STORE_SRC_FACTORY_EMPTY : STORE_SRC_FACTORY_ERROR;
+    return ok;
 }

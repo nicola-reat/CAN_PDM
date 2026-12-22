@@ -183,7 +183,7 @@ typedef struct
     uint8_t  nodeId;                    //BusWrench node: 0x30 PDM_1, 0x31 PDM_2
     uint8_t  keypadAddress;             //J1939 address of the keypad (0x21)
     uint8_t  keypadBrightness;          //Key LEDs, 0 ... 100 %
-    uint8_t  reserved1;
+    uint8_t  canBitrate;                //Bus speed / 125 kbit/s: 1, 2, 4, 8 (0 = 250, older FRAM image)
     uint16_t telemetryBaseId;           //Status frame ID, the others follow (0x300 / 0x400)
     uint16_t telemetryPeriod_ms;        //Telemetry interval
 
@@ -235,5 +235,6 @@ extern PdmParams_t pdmParams;           //Parameters in use
 
 void Params_LoadFactory(PdmParams_t *p);            //Fill with the factory values
 bool Params_Check(const PdmParams_t *p);            //true if every value is in its range
+uint8_t Params_CanCode(const PdmParams_t *p);        //CAN speed code 1/2/4/8 (BOOT_CAN_CODE_...)
 
 #endif

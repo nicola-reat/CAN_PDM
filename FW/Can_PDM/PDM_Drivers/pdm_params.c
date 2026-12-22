@@ -77,6 +77,7 @@ void Params_LoadFactory(PdmParams_t *p)
     p->nodeId             = 0x30;
     p->keypadAddress      = 0x21;
     p->keypadBrightness   = 100;
+    p->canBitrate         = 2;          //250 kbit/s
     p->telemetryBaseId    = 0x300;
     p->telemetryPeriod_ms = 100;
 
@@ -233,6 +234,8 @@ bool Params_Check(const PdmParams_t *p)
     //CAN: node 0x7F is the rescue node of the bootloader
     if(p->nodeId == 0 || p->nodeId >= 0x7F)                         return false;
     if(p->keypadBrightness > 100)                                   return false;
+    if(p->canBitrate != 0 && p->canBitrate != 1 && p->canBitrate != 2 &&
+       p->canBitrate != 4 && p->canBitrate != 8)                    return false;
 
     //Telemetry: the last frame is base + 0x13 and must stay below 0x600
     if(p->telemetryBaseId == 0 ||
@@ -284,4 +287,18 @@ bool Params_Check(const PdmParams_t *p)
     }
 
     return true;
+}
+
+
+/*
+ * ============================================================================
+ * Params_CanCode
+ * ============================================================================
+ *
+ * CAN speed code (kbit/s / 125). 0 is found in FRAM images saved before this
+ * field existed: those boards ran at 250 kbit/s.
+ */
+uint8_t Params_CanCode(const PdmParams_t *p)
+{
+    return (p->canBitrate == 0u) ? 2u : p->canBitrate;
 }

@@ -9,6 +9,8 @@
 #include "task.h"
 #include "can_node.h"
 #include "pdm_params.h"
+#include "boot_layout.h"
+#include "pdm_params.h"
 //Only one task at a time may use the CAN transmitter
 static osMutexId canTxMutexHandle;
 //For pdm heartbeat
@@ -32,6 +34,13 @@ uint8_t canRxData[8];
  * ============================================================================
  */
 
+static uint8_t activeCanCode = BOOT_CAN_CODE_DEFAULT;    //Speed in use since this start
+
+uint8_t CAN_Manager_GetCanCode(void)
+{
+    return activeCanCode;
+}
+
 void CAN_Manager_Init(void)
 {
     CAN_FilterTypeDef canFilter;
@@ -39,6 +48,22 @@ void CAN_Manager_Init(void)
     //Create the transmit lock (allowed before the scheduler starts)
     osMutexDef(canTxMutex);
     canTxMutexHandle = osMutexCreate(osMutex(canTxMutex));
+
+    /*
+     * =========================================================================
+     * BUS SPEED (parameter, used from this start)
+     * =========================================================================
+     * CubeMX sets 250 kbit/s; the timing is changed here before the start.
+     * The speed is also written in the shared RAM: after ENTER_BOOT the
+     * bootloader listens at the same speed.
+     */
+    activeCanCode = Params_CanCode(&pdmParams);
+    if(hcan1.Init.Prescaler != BOOT_CAN_PRESCALER(activeCanCode))
+    {
+        hcan1.Init.Prescaler = BOOT_CAN_PRESCALER(activeCanCode);
+        HAL_CAN_Init(&hcan1);
+    }
+    BOOT_SHARED->canBitrate = activeCanCode;
 
     /*
      * =========================================================================

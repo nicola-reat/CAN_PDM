@@ -42,4 +42,17 @@ bool Store_Save(const PdmParams_t *p);             //From a task: writes the old
 StoreSource_t Store_GetSource(void);               //Result of the last load / save
 uint32_t Store_GetSequence(void);                  //Sequence number of the copy in use (0 = none)
 
+//State of one copy, for the Details page of BusWrench
+typedef enum
+{
+    COPY_EMPTY = 0,             //Never written, or erased
+    COPY_VALID,                 //Magic and CRC correct
+    COPY_DAMAGED                //Something there, but not usable (CRC, version, values)
+
+} CopyState_t;
+
+void Store_GetCopyInfo(uint8_t copy, CopyState_t *state, uint32_t *sequence);   //copy 0 = A, 1 = B
+uint8_t Store_GetCopyInUse(void);                  //0 = A, 1 = B, 0xFF = none (factory values)
+bool Store_Erase(void);                            //Both copies erased: factory values at the next start
+
 #endif

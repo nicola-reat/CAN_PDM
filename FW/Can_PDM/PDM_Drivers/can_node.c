@@ -9,6 +9,7 @@
 #include "pdm_config.h"         //Pdm_Temp
 #include "pdm_params.h"         //pdmParams
 #include "params_access.h"      //PARAM_READ / WRITE / SAVE / RESET
+#include "params_store.h"       //FRAM copies for DETAILS
 #include "FreeRTOS.h"
 #include "task.h"               //vTaskSuspendAll
 #include <string.h>
@@ -238,6 +239,17 @@ static void Send_Details(void)
     uint8_t c[6] = { CANUPD_MSG_DETAIL_C, 0, 0, 0, 0, 0 };
     Reply(c, sizeof(c));
 
+    //DETAIL_FRAM: state and save counter of the two parameter copies
+    CopyState_t stA, stB;
+    uint32_t seqA, seqB;
+    Store_GetCopyInfo(0, &stA, &seqA);
+    Store_GetCopyInfo(1, &stB, &seqB);
+    if(seqA > 0xFFFFu) seqA = 0xFFFFu;          //Shown as 65535+: more than enough
+    if(seqB > 0xFFFFu) seqB = 0xFFFFu;
+    uint8_t f[8] = { CANUPD_MSG_DETAIL_FRAM, (uint8_t)stA, (uint8_t)stB, Store_GetCopyInUse(),
+                     (uint8_t)seqA, (uint8_t)(seqA >> 8), (uint8_t)seqB, (uint8_t)(seqB >> 8) };
+    Reply(f, sizeof(f));
+
     Send_Slot(0);
     Send_Slot(1);
 }
@@ -415,6 +427,7 @@ void CanNode_Process(void)
     uint8_t node = Params_GetActiveNode();
     BOOT_SHARED->nodeId = node;
     BOOT_SHARED->nodeIdCheck = (uint8_t)~node;
+    BOOT_SHARED->canBitrate = CAN_Manager_GetCanCode();
 
     //Frames received from BusWrench
     while(rxTail != rxHead)

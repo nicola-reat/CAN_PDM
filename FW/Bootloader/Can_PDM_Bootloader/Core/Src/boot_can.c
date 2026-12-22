@@ -1,6 +1,7 @@
 #include "boot_can.h"   //Our functions (file 5)
 #include "main.h"       //HAL
 #include "can.h"        //hcan1, created by CubeMX
+#include "boot_layout.h" //Shared RAM: CAN speed of the firmware
 #include <string.h>     //memcpy
 
 #define RX_QUEUE_SIZE       64u     //Frames the queue can hold
@@ -35,6 +36,22 @@ volatile bool bootCanRxActivity = false;
 bool BootCan_Start(void)
 {
     CAN_FilterTypeDef filter = {0};
+
+    //Same speed as the firmware that sent us here (ENTER_BOOT, crash). At power
+    //on the shared RAM is cleared and the default speed (250 kbit/s) is used.
+    uint8_t code = BOOT_CAN_CODE_DEFAULT;
+    if(BOOT_SHARED->magic == BOOT_SHARED_MAGIC && BOOT_CAN_CODE_VALID(BOOT_SHARED->canBitrate))
+    {
+        code = BOOT_SHARED->canBitrate;
+    }
+    if(hcan1.Init.Prescaler != BOOT_CAN_PRESCALER(code))
+    {
+        hcan1.Init.Prescaler = BOOT_CAN_PRESCALER(code);
+        if(HAL_CAN_Init(&hcan1) != HAL_OK)      //Not started yet: only the timing changes
+        {
+            return false;
+        }
+    }
 
     /*
      * Accept only standard frames with ID 0x600 ... 0x7FF.

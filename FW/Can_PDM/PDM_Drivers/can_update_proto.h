@@ -94,6 +94,11 @@
 #define CANUPD_MSG_PART_A       0xA3   /* + slot (0/1), flags, address/64KB, size/64KB, used KB (2) */
 #define CANUPD_MSG_PART_B       0xA4   /* + slot (0/1), fw major, minor, patch (0xFF = none) */
 
+/* Extra answer to DETAILS, boards with a FRAM only (CAN_PDM)
+ * + state of copy A, state of copy B (0 empty, 1 valid, 2 damaged),
+ *   copy in use (0 A, 1 B, 0xFF none), save counter of A (2), save counter of B (2) */
+#define CANUPD_MSG_DETAIL_FRAM  0xA6
+
 /* Answer to REBOOT, IDENTIFY and ROLLBACK */
 #define CANUPD_MSG_ACTION_ACK   0xA5   /* + command, result (0 = ok, 1 = failed) */
 

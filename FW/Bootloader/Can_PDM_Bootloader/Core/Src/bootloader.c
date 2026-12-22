@@ -189,6 +189,7 @@ static uint32_t Boot_ReadSharedState(void)
         sh->crashCount = 0;
         sh->nodeId = 0;             //Unknown until the firmware writes it
         sh->nodeIdCheck = 0;
+        sh->canBitrate = 0;         //Default speed until the firmware writes its own
     }
 
     //One more watchdog reset in a row
