@@ -11,7 +11,8 @@
 | Status LEDs | 9 bicolour LEDs (green / red) on a PCAL6524 I/O expander (I²C) |
 | Memory | FRAM FM24CL16B, 2 KB on I²C: the parameters, two copies with CRC32 |
 | Power | 12 V from the car; 3.3 V from a TPS7A21-Q1 LDO, 5 V from an LMR51606 buck |
-| Programming | SWD (ST-Link) for the bootloader; then CAN. USB DFU still on the board |
+| Programming | SWD (ST-Link) for the bootloader; then CAN |
+| USB | Virtual COM port with slcan: the PDM is a USB-CAN adapter, see [USB](usb.md) |
 | Extra I/O | 4 digital and 4 analog inputs (not used by the firmware yet) |
 
 The schematic, the assembly drawing and the BOM are in

@@ -23,11 +23,16 @@ the FRAM of the board and set from [BusWrench](configuration.md).
 ![Cover removed, with the bus bar](images/3d_enclosure_open.png)
 </div>
 
-!!! info "Coming in 1.2.0"
+!!! success "Version 1.1.0"
     **Fully configurable from BusWrench**: one firmware for both boards,
     parameters in FRAM (two copies with CRC), outputs, protection, keypad,
-    node and CAN speed set from the PC, outputs switched from BusWrench for
-    testing. See [Configuration](configuration.md).
+    node and CAN speed set from the PC, update over CAN, USB-CAN adapter.
+    See [Configuration](configuration.md) and the
+    [releases](https://github.com/nicola-reat/CAN_PDM/releases).
+
+!!! info "Coming in 1.2.0"
+    Digital and analog inputs, output modes (blinking for the hazard lights,
+    momentary key, automatic retry).
 
 ## Features
 
@@ -45,6 +50,7 @@ the FRAM of the board and set from [BusWrench](configuration.md).
 - [Configuration from BusWrench](configuration.md): every limit, name, key,
   threshold, the node and the CAN speed, saved in FRAM
 - [Firmware update over CAN](update.md) with BusWrench, backup and rollback
+- [USB-CAN adapter](usb.md): one USB cable and BusWrench reaches the whole bus
 - **Watchdog** on every critical task
 
 ## How it works
@@ -67,8 +73,8 @@ answers by updating the key LED on the keypad and the output LED on the board.
 
 ## Status
 
-Version 1 is tested on the race car with two boards. The CAN bootloader and
-the configuration from BusWrench work on the bench. Next steps:
+Version 1 hardware with firmware 1.1.0 is on the race car with two boards:
+configuration from BusWrench and update over CAN are tested on the car.
 
 - [x] V1 hardware on the car, front and rear
 - [x] Protection, load shedding, keypad, CAN telemetry
@@ -76,9 +82,10 @@ the configuration from BusWrench work on the bench. Next steps:
 - [x] One firmware for both boards: node and parameters stored in the FRAM
 - [x] Configuration from [BusWrench](configuration.md): outputs, limits,
       keypad, node and CAN speed; outputs switched from the PC
-- [ ] Output modes: automatic retry, momentary key, blinking done by the
-      firmware (hazard lights)
-- [ ] Digital and analog inputs (0-5 V sensors)
+- [x] USB port as a USB-CAN adapter for BusWrench ([USB](usb.md))
+- [ ] 1.2.0: digital and analog inputs (0-5 V sensors)
+- [ ] 1.2.0: output modes: automatic retry, momentary key, blinking done by
+      the firmware (hazard lights)
 
 ## Source
 

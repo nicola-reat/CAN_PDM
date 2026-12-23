@@ -1,6 +1,6 @@
 # Configuration
 
-Since firmware 1.2.0 every setting of the PDM is a **parameter** stored in its
+Since firmware 1.1.0 every setting of the PDM is a **parameter** stored in its
 FRAM and changed from [BusWrench](../buswrench/index.md). The same firmware
 runs on PDM_1 and PDM_2: the parameters make them different.
 
@@ -25,9 +25,12 @@ with its save counter, or factory values) and the node in use now.
 - **Read from board** reads every value. After a restart of the board the
   page reads them again by itself; if the board does not answer it tries again
   every 5 seconds.
-- Changed values are shown in orange. **Send to board** writes them: the board
-  checks every value against the others and uses the good ones **at once**.
-  A value that does not fit is refused and stays orange, with a message.
+- Changed values are shown in orange. BusWrench checks them while you type,
+  with the same rules as the firmware: a wrong value turns **red**, the reason
+  is shown at once and as a tooltip on the field, and nothing is sent until it
+  is fixed (for example: continuous current above the inrush current).
+- **Send to board** writes them: the board checks every value again against
+  the others and uses the good ones **at once**.
 - **Save on board** stores what the board is using now. Values sent but not
   saved are lost at the next power off.
 - **Factory** restores the factory settings and saves them; the node,

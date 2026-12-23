@@ -14,6 +14,13 @@ The repository holds two STM32CubeIDE projects:
 
 ## New board
 
+!!! tip "Without building"
+    The [release](https://github.com/nicola-reat/CAN_PDM/releases) has the
+    bootloader (`Can_PDM_Bootloader.elf`) and the firmware (`Can_PDM.bin`).
+    Flash the bootloader with STM32CubeProgrammer and the ST-Link, then load
+    the firmware over CAN with BusWrench (or with the ST-Link at
+    `0x08020000`), and go on from step 4.
+
 1. Open both projects in STM32CubeIDE (**File › Import › Existing Projects
    into Workspace**).
 2. Build **Can_PDM_Bootloader** and flash it with the ST-Link.

@@ -68,6 +68,7 @@
 | 🌡️ **Load shedding** | Outputs switched off by priority on over-temperature or under-voltage, with hysteresis and automatic recovery |
 | 🎛️ **Keypad control** | Blink Marine CAN keypad: toggle outputs, reset faults, colour-coded LED feedback |
 | ⚙️ **Set up from BusWrench** | Names, limits, priorities, keys, thresholds, node and CAN speed edited from the PC, saved in FRAM. Outputs can be switched from BusWrench for testing |
+| 🔌 **USB-CAN adapter** | The USB port is an slcan adapter: one USB cable and BusWrench reaches this PDM and every other board on the bus |
 | 💡 **On-board diagnostics** | One bicolour LED per output with blink codes, plus CAN TX/RX LEDs |
 | 📡 **Full telemetry** | Status, currents and fault codes on CAN every 100 ms, DBC files for SavvyCAN included |
 | 🔁 **One firmware, two boards** | Identical hardware and firmware; node, telemetry IDs and outputs come from the parameters in FRAM |
@@ -105,7 +106,8 @@ A key press goes out on the bus and reaches both PDMs. Each board checks its own
 | CAN transceiver | TJA1051, 120 Ω termination on board |
 | Temperature | MCP9808 (I²C) |
 | Status LEDs | PCAL6524 I/O expander (I²C) |
-| Programming | SWD (ST-Link) once for the bootloader, then over CAN · USB DFU still on the board |
+| Programming | SWD (ST-Link) once for the bootloader, then over CAN |
+| USB | Virtual COM port with slcan: the PDM works as a USB-CAN adapter (see [USB](#-usb-the-pdm-as-a-usb-can-adapter)) |
 | Supply | 12 V vehicle battery |
 | Memory | FRAM FM24CL16B, 2 KB, I²C: all the parameters, two copies with CRC32 |
 | Extra I/O | 4 digital + 4 analog inputs (not used by the firmware yet) |
@@ -308,7 +310,7 @@ The firmware is split in two STM32CubeIDE projects:
 | Bootloader | [`FW/Bootloader/Can_PDM_Bootloader/`](FW/Bootloader/Can_PDM_Bootloader/) | `0x08000000`, 64 KB | once, with an ST-Link |
 | PDM firmware | [`FW/Can_PDM/`](FW/Can_PDM/) | `0x08020000`, 128 KB | ST-Link the first time, then over CAN |
 
-On a new board:
+On a new board (or take both files from the [release](https://github.com/nicola-reat/CAN_PDM/releases): `Can_PDM_Bootloader.elf` and `Can_PDM.bin`):
 
 1. Build **Can_PDM_Bootloader** and flash it with the ST-Link.
 2. Build **Can_PDM** and flash it with the ST-Link. The bootloader starts it at once, no reset needed.
@@ -320,6 +322,43 @@ Before a release, set the version in `PDM_Drivers/app_desc.h` (`FW_VERSION_MAJOR
 
 > [!IMPORTANT]
 > Two boards with the same node on one bus will clash: give each PDM its own node before connecting the second one.
+
+## 🔌 USB: the PDM as a USB-CAN adapter
+
+The USB port is a virtual COM port (CDC, no driver needed on Windows 10/11)
+that speaks **slcan** (Lawicel protocol). For BusWrench, or any slcan tool,
+the PDM is a USB-CAN adapter:
+
+- frames from the PC reach this PDM (broadcast and its own node) and go out
+  on the bus, so the other PDM and the gauges are reachable with one cable;
+- frames from the bus and the frames sent by the PDM go to the PC;
+- every frame from the PC is answered with `z` / `Z`, so the PC sends at the
+  pace of the bus and nothing is lost.
+
+| Command | Answer |
+|---|---|
+| `V` | `VCAN_PDM 1.1.0, 250 kbit/s, node 30` (version of the firmware) |
+| `O` / `C` | open / close the channel |
+| `S0`..`S8` | accepted, the speed saved in the PDM is kept |
+| `N` | node of the PDM (`N0030`) |
+| `t` `T` `r` `R` | frames, answered with `z` / `Z` (`\a` if the bus does not take it) |
+
+Limits:
+- the bus runs at the speed saved in the PDM (parameter CAN_BITRATE);
+- the PDM connected on USB cannot be updated through its own USB: its
+  bootloader has no USB. Update it through another adapter, or through the
+  USB of the other PDM. ENTER_BOOT for this PDM is ignored on USB.
+
+> [!NOTE]
+> The V1 board has no diode between VBUS and the 5 V rail (the CAN_GAUGE has
+> one, D6): with the USB cable connected and the PDM off, the PC feeds the 5 V
+> of the board. To be added in the next revision.
+
+**CubeMX**: the USB class is CDC (it was DFU) and *Activate VBUS* is off, in
+[`Can_PDM.ioc`](FW/Can_PDM/Can_PDM.ioc). The slcan code is in
+`PDM_Drivers/usb_slcan.c` and in the USER CODE sections of
+`USB_DEVICE/App/usbd_cdc_if.c`, which CubeMX keeps when the code is generated
+again.
 
 ## 🔄 Update over CAN
 
@@ -372,13 +411,15 @@ The PDM has its own CAN bootloader, with the same protocol as CAN_GAUGE, so [Bus
 - [x] V1 hardware tested on the car with two boards (front + rear)
 - [x] Per-channel protection, load shedding, keypad and CAN telemetry
 - [x] Watchdog on the critical tasks
-- [x] CAN bootloader: firmware update and rollback from BusWrench (tested on the bench)
+- [x] CAN bootloader: firmware update and rollback from BusWrench (tested on the car)
 - [x] One firmware for both boards: node and settings stored in the FRAM
 - [x] Parameter setup over CAN from BusWrench (outputs, limits, CAN speed), keypad on its own page
 - [x] Outputs switched from BusWrench, FRAM state and erase on the Details page
 - [x] Remove the `0x200` bench-test command
-- [ ] Output modes: automatic retry, momentary key, blinking done by the firmware (hazard lights)
-- [ ] Digital and analog inputs (0–5 V sensors)
+- [x] USB port as an slcan USB-CAN adapter for BusWrench
+- [x] **1.1.0 released**: everything above, tested on the car
+- [ ] 1.2.0: digital and analog inputs (0–5 V sensors)
+- [ ] 1.2.0: output modes: automatic retry, momentary key, blinking done by the firmware (hazard lights)
 - [ ] Per-channel PROFET diagnostics (thermal, selectable sense on dual channels)
 
 ## 📄 License

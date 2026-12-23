@@ -66,8 +66,10 @@ key LED follows, an output in fault is reset). The command is not saved, and
 protection and load shedding keep priority over it. Useful to check the
 wiring without the keypad.
 
-## Planned
+## Planned for 1.2.0
 
 - Automatic retry after a fault, momentary keys, power-on state.
 - Blinking done by the firmware (today the hazard lights blink by themselves,
   the output is only on or off).
+- Outputs driven by the digital inputs (for example the brake lights from the
+  pedal switch).
