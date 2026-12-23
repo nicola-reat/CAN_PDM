@@ -3,7 +3,8 @@
 The PDM has its own CAN bootloader, with the same protocol as the CAN_GAUGE:
 BusWrench updates both boards in the same way.
 
-1. **Build** produces `FW/Can_PDM/Debug/Can_PDM.bin` (see
+1. Take `Can_PDM_V1_1_0.bin` from the [latest release](https://github.com/nicola-reat/CAN_PDM/releases/latest), or build
+   it: the build writes `FW/Can_PDM/Debug/Can_PDM.bin` (see
    [Build and first flash](build.md)).
 2. In BusWrench: **Scan**, select the PDM (`0x30` or `0x31`), **Update
    Firmware**, choose the `.bin` and **Start Update**.

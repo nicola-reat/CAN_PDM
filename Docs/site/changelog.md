@@ -48,4 +48,4 @@ measurement, per-channel faults, load shedding, Blink Marine keypad, LEDs on
 the board, CAN telemetry every 100 ms.
 
 Source: [github.com/nicola-reat/CAN_PDM](https://github.com/nicola-reat/CAN_PDM).
-Files: [releases](https://github.com/nicola-reat/CAN_PDM/releases).
+Files: [latest release](https://github.com/nicola-reat/CAN_PDM/releases/latest) · [all versions](https://github.com/nicola-reat/CAN_PDM/releases).

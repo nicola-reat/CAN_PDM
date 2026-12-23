@@ -28,7 +28,7 @@ the FRAM of the board and set from [BusWrench](configuration.md).
     parameters in FRAM (two copies with CRC), outputs, protection, keypad,
     node and CAN speed set from the PC, update over CAN, USB-CAN adapter.
     See [Configuration](configuration.md) and the
-    [releases](https://github.com/nicola-reat/CAN_PDM/releases).
+    [latest release](https://github.com/nicola-reat/CAN_PDM/releases/latest).
 
 !!! info "Coming in 1.2.0"
     Digital and analog inputs, output modes (blinking for the hazard lights,

@@ -310,7 +310,7 @@ The firmware is split in two STM32CubeIDE projects:
 | Bootloader | [`FW/Bootloader/Can_PDM_Bootloader/`](FW/Bootloader/Can_PDM_Bootloader/) | `0x08000000`, 64 KB | once, with an ST-Link |
 | PDM firmware | [`FW/Can_PDM/`](FW/Can_PDM/) | `0x08020000`, 128 KB | ST-Link the first time, then over CAN |
 
-On a new board (or take both files from the [release](https://github.com/nicola-reat/CAN_PDM/releases): `Can_PDM_Bootloader.elf` and `Can_PDM.bin`):
+On a new board (or, without building, take both files from the [latest release](https://github.com/nicola-reat/CAN_PDM/releases/latest): `Can_PDM_Bootloader.elf` and `Can_PDM_V1_1_0.bin`, the same as `Can_PDM.bin` of the build):
 
 1. Build **Can_PDM_Bootloader** and flash it with the ST-Link.
 2. Build **Can_PDM** and flash it with the ST-Link. The bootloader starts it at once, no reset needed.
@@ -318,7 +318,7 @@ On a new board (or take both files from the [release](https://github.com/nicola-
 
 From then on the firmware is updated over CAN. The same `Can_PDM.bin` goes on both boards.
 
-Before a release, set the version in `PDM_Drivers/app_desc.h` (`FW_VERSION_MAJOR / MINOR / PATCH`). The build writes `Debug/Can_PDM.bin`: that is the file for BusWrench.
+Before a release, set the version in `PDM_Drivers/app_desc.h` (`FW_VERSION_MAJOR / MINOR / PATCH`). The build writes `Debug/Can_PDM.bin`: that is the file for BusWrench. In the release it is attached as `Can_PDM_Vx_y_z.bin`, with the bootloader `Can_PDM_Bootloader.elf`; mark the release as **latest**.
 
 > [!IMPORTANT]
 > Two boards with the same node on one bus will clash: give each PDM its own node before connecting the second one.
@@ -362,7 +362,7 @@ again.
 
 ## 🔄 Update over CAN
 
-The PDM has its own CAN bootloader, with the same protocol as CAN_GAUGE, so [BusWrench](https://github.com/nicola-reat/BusWrench) updates every board in the same way: **Scan**, select the PDM, **Update Firmware**, choose `Can_PDM.bin`.
+The PDM has its own CAN bootloader, with the same protocol as CAN_GAUGE, so [BusWrench](https://github.com/nicola-reat/BusWrench) updates every board in the same way: **Scan**, select the PDM, **Update Firmware**, choose `Can_PDM.bin` (or `Can_PDM_V1_1_0.bin` from the [latest release](https://github.com/nicola-reat/CAN_PDM/releases/latest)).
 
 1. The firmware switches all outputs off and restarts in the bootloader.
 2. The file arrives in 256-byte blocks, each one acknowledged, and is checked with a CRC32.

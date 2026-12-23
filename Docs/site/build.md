@@ -15,8 +15,8 @@ The repository holds two STM32CubeIDE projects:
 ## New board
 
 !!! tip "Without building"
-    The [release](https://github.com/nicola-reat/CAN_PDM/releases) has the
-    bootloader (`Can_PDM_Bootloader.elf`) and the firmware (`Can_PDM.bin`).
+    The [latest release](https://github.com/nicola-reat/CAN_PDM/releases/latest) (1.1.0) has the bootloader
+    (`Can_PDM_Bootloader.elf`, 1.0.0) and the firmware (`Can_PDM_V1_1_0.bin`).
     Flash the bootloader with STM32CubeProgrammer and the ST-Link, then load
     the firmware over CAN with BusWrench (or with the ST-Link at
     `0x08020000`), and go on from step 4.
@@ -54,7 +54,8 @@ Before a release, change the version in `PDM_Drivers/app_desc.h`:
 - **patch**: fixes only
 
 The build also writes `Debug/Can_PDM.bin`: this is the file to send with
-BusWrench. The firmware is linked for `0x08020000` and carries an identity card
+BusWrench. On GitHub it is attached to the release as `Can_PDM_Vx_y_z.bin`
+together with `Can_PDM_Bootloader.elf`, and the release is marked as latest. The firmware is linked for `0x08020000` and carries an identity card
 (version, build date) at `0x08020200`, read by the bootloader and by
 BusWrench.
 
