@@ -10,6 +10,7 @@
 #include "can_node.h"
 #include "pdm_params.h"
 #include "boot_layout.h"
+#include "usb_slcan.h"     //Frames copied to the USB port when a PC has it open
 #include "pdm_params.h"
 //Only one task at a time may use the CAN transmitter
 static osMutexId canTxMutexHandle;
@@ -58,9 +59,17 @@ void CAN_Manager_Init(void)
      * bootloader listens at the same speed.
      */
     activeCanCode = Params_CanCode(&pdmParams);
-    if(hcan1.Init.Prescaler != BOOT_CAN_PRESCALER(activeCanCode))
+
+    /*
+     * Mailboxes sent in the order they were filled (TransmitFifoPriority),
+     * not by lowest ID: frames forwarded from USB, such as an update block
+     * followed by BLOCK_END, must reach the bus in the order they were sent.
+     */
+    if(hcan1.Init.Prescaler != BOOT_CAN_PRESCALER(activeCanCode) ||
+       hcan1.Init.TransmitFifoPriority != ENABLE)
     {
         hcan1.Init.Prescaler = BOOT_CAN_PRESCALER(activeCanCode);
+        hcan1.Init.TransmitFifoPriority = ENABLE;
         HAL_CAN_Init(&hcan1);
     }
     BOOT_SHARED->canBitrate = activeCanCode;
@@ -99,9 +108,32 @@ void CAN_Manager_Init(void)
  * Before the scheduler starts (Keypad_Init in main) no lock is taken and the
  * wait is a plain busy loop.
  */
+static HAL_StatusTypeDef CAN_TransmitFrame(CAN_TxHeaderTypeDef *txHeader, uint8_t *txData, bool copyToUsb);
+
 HAL_StatusTypeDef CAN_Transmit(CAN_TxHeaderTypeDef *txHeader, uint8_t *txData)
 {
+    return CAN_TransmitFrame(txHeader, txData, true);      //Frames of the PDM: the PC sees them too
+}
+
+HAL_StatusTypeDef CAN_TransmitFromUsb(CAN_TxHeaderTypeDef *txHeader, uint8_t *txData)
+{
+    return CAN_TransmitFrame(txHeader, txData, false);     //The PC knows what it sent
+}
+
+static HAL_StatusTypeDef CAN_TransmitFrame(CAN_TxHeaderTypeDef *txHeader, uint8_t *txData, bool copyToUsb)
+{
     HAL_StatusTypeDef status = HAL_TIMEOUT;
+
+    /*
+     * The PC on USB gets every frame of the PDM, whatever happens on the bus:
+     * with no other node on the bus (PDM alone on the bench, cable unplugged)
+     * nobody acknowledges the frames, the mailboxes stay full and many frames
+     * never reach the bus, but the answers to BusWrench must still arrive.
+     */
+    if(copyToUsb)
+    {
+        Slcan_OnCanTx(txHeader, txData);
+    }
     uint32_t txMailbox;
     bool rtosRunning = (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING);
 
@@ -165,6 +197,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
 	canRxActivity = true;
 	//Read received CAN message
     HAL_CAN_GetRxMessage(hcan,CAN_RX_FIFO0,&canRxHeader,canRxData);
+    Slcan_OnCanFrame(&canRxHeader, canRxData);   //Copy for the PC on USB (only when its port is open)
     CAN_ProcessMessage(&canRxHeader, canRxData); //Process CAN message
 }
 

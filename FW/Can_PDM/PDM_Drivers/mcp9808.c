@@ -3,6 +3,28 @@
 
 /*
  * ============================================================================
+ * LIMIT REGISTER FORMAT
+ * ============================================================================
+ *
+ * TUPPER, TLOWER, TCRIT: 0.25 °C steps in bits 12..2, bit 12 is the sign
+ * (two's complement), bits 1..0 and 15..13 are 0. Negative values are
+ * converted through a signed integer (a negative float cast to uint16_t is
+ * undefined in C).
+ */
+static HAL_StatusTypeDef MCP9808_WriteLimit(uint8_t reg, float temperature)
+{
+    if(temperature > 125.0f)  temperature = 125.0f;
+    if(temperature < -40.0f)  temperature = -40.0f;
+
+    int16_t quarter = (int16_t)(temperature * 4.0f);          //0.25 °C steps
+    uint16_t raw = (uint16_t)((uint16_t)quarter << 2) & 0x1FFCu;
+    uint8_t txData[2] = { (uint8_t)(raw >> 8), (uint8_t)(raw & 0xFFu) };
+
+    return HAL_I2C_Mem_Write(&hi2c1, MCP9808_ADDR, reg, I2C_MEMADD_SIZE_8BIT, txData, 2, 10);
+}
+
+/*
+ * ============================================================================
  * MCP9808 INITIALIZATION
  * ============================================================================
  *
@@ -79,6 +101,11 @@ HAL_StatusTypeDef MCP9808_Init(float upperLimit, float criticalLimit, uint16_t h
     if (status != HAL_OK)
         return status;
 
+    status = MCP9808_SetLowerLimit(MCP9808_LOWER_LIMIT_C);
+
+    if (status != HAL_OK)
+        return status;
+
     /*
      * ========================================================================
      * CONFIGURE ALERT OUTPUT
@@ -86,7 +113,8 @@ HAL_StatusTypeDef MCP9808_Init(float upperLimit, float criticalLimit, uint16_t h
      *
      * ALERT configuration:
      *
-     * - TUPPER/TLOWER comparison
+     * - ALERT pin enabled (bit 3, off at power-on)
+     * - TUPPER/TLOWER comparison (TLOWER at -40 °C, so only TUPPER counts)
      * - Active low
      * - Comparator mode
      * - Hysteresis given by the caller
@@ -95,7 +123,8 @@ HAL_StatusTypeDef MCP9808_Init(float upperLimit, float criticalLimit, uint16_t h
      *
      */
 
-    config = MCP9808_CONFIG_ALERT_SELECT |
+    config = MCP9808_CONFIG_ALERT_ENABLE |
+             MCP9808_CONFIG_ALERT_SELECT |
              MCP9808_CONFIG_ALERT_POLARITY |
              MCP9808_CONFIG_ALERT_MODE |
              (hysteresis & MCP9808_HYSTERESIS_6C);
@@ -259,27 +288,21 @@ HAL_StatusTypeDef MCP9808_SetResolution(uint8_t resolution)
  */
 HAL_StatusTypeDef MCP9808_SetUpperLimit(float temperature)
 {
-    uint16_t rawTemperature;
-    uint8_t txData[2];
+    return MCP9808_WriteLimit(MCP9808_REG_UPPER_TEMP, temperature);
+}
 
-    /*
-     * ========================================================================
-     * CONVERT TEMPERATURE TO MCP9808 FORMAT
-     * ========================================================================
-     */
-
-    rawTemperature = (uint16_t)(temperature * 16.0f);
-
-    txData[0] = rawTemperature >> 8;
-    txData[1] = rawTemperature & 0xFF;
-
-    /*
-     * ========================================================================
-     * WRITE UPPER TEMPERATURE LIMIT
-     * ========================================================================
-     */
-
-    return HAL_I2C_Mem_Write(&hi2c1,MCP9808_ADDR,MCP9808_REG_UPPER_TEMP,I2C_MEMADD_SIZE_8BIT,txData,2,10);
+/*
+ * ============================================================================
+ * SET LOWER TEMPERATURE LIMIT
+ * ============================================================================
+ *
+ * In comparator mode ALERT is also on when the temperature is below TLOWER
+ * (power-on value 0 °C: the LED would be on in a cold garage).
+ *
+ */
+HAL_StatusTypeDef MCP9808_SetLowerLimit(float temperature)
+{
+    return MCP9808_WriteLimit(MCP9808_REG_LOWER_TEMP, temperature);
 }
 
 /*
@@ -295,27 +318,7 @@ HAL_StatusTypeDef MCP9808_SetUpperLimit(float temperature)
  */
 HAL_StatusTypeDef MCP9808_SetCriticalLimit(float temperature)
 {
-    uint16_t rawTemperature;
-    uint8_t txData[2];
-
-    /*
-     * ========================================================================
-     * CONVERT TEMPERATURE TO MCP9808 FORMAT
-     * ========================================================================
-     */
-
-    rawTemperature = (uint16_t)(temperature * 16.0f);
-
-    txData[0] = rawTemperature >> 8;
-    txData[1] = rawTemperature & 0xFF;
-
-    /*
-     * ========================================================================
-     * WRITE CRITICAL TEMPERATURE LIMIT
-     * ========================================================================
-     */
-
-    return HAL_I2C_Mem_Write(&hi2c1,MCP9808_ADDR,MCP9808_REG_CRITICAL_TEMP,I2C_MEMADD_SIZE_8BIT,txData,2,10);
+    return MCP9808_WriteLimit(MCP9808_REG_CRITICAL_TEMP, temperature);
 }
 
 /*

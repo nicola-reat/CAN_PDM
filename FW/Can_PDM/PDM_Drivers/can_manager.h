@@ -65,6 +65,8 @@ void CAN_SendLow2OutputsFaults(void);
 //Transmit one frame: waits at most CAN_TX_TIMEOUT_MS for a free mailbox
 #define CAN_TX_TIMEOUT_MS   5
 HAL_StatusTypeDef CAN_Transmit(CAN_TxHeaderTypeDef *txHeader, uint8_t *txData);
+//Same, for a frame that comes from the PC on USB: not copied back to the PC
+HAL_StatusTypeDef CAN_TransmitFromUsb(CAN_TxHeaderTypeDef *txHeader, uint8_t *txData);
 
 
 #endif

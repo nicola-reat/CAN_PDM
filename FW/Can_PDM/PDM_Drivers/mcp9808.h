@@ -53,6 +53,7 @@
  *
  * CONFIG register:
  *
+ * Bit 3     ALERT output control: 0 = ALERT pin off (power-on value), 1 = on
  * Bit 2     ALERT output select
  * Bit 1     ALERT polarity
  * Bit 0     ALERT mode
@@ -61,6 +62,9 @@
  * Bit 8     Shutdown
  *
  */
+
+/* ALERT pin enabled: without this bit the LED never turns on */
+#define MCP9808_CONFIG_ALERT_ENABLE     (1U << 3)
 
 /* ALERT output is driven by TUPPER/TLOWER comparison */
 #define MCP9808_CONFIG_ALERT_SELECT     (0U << 2)
@@ -173,6 +177,13 @@ HAL_StatusTypeDef MCP9808_SetUpperLimit(float temperature);
  *
  */
 HAL_StatusTypeDef MCP9808_SetCriticalLimit(float temperature);
+
+/*
+ * Set lower temperature limit: in comparator mode ALERT is also on below it,
+ * so it is set far below any real temperature (MCP9808_LOWER_LIMIT_C).
+ */
+#define MCP9808_LOWER_LIMIT_C   (-40.0f)
+HAL_StatusTypeDef MCP9808_SetLowerLimit(float temperature);
 
 /*
  * Read MCP9808 temperature status flags.

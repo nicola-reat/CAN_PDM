@@ -37,6 +37,7 @@
 #include "pdm_params.h"
 #include "params_store.h"
 #include "params_access.h"
+#include "i2c_recover.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -99,7 +100,9 @@ int main(void)
   SystemClock_Config();
 
   /* USER CODE BEGIN SysInit */
-
+  //A chip may still hold the I2C bus after a reset in the middle of a transfer:
+  //free it before MX_I2C1_Init() and before the watchdog starts (MX_IWDG_Init)
+  I2C1_BusRecover();
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */

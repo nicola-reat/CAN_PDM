@@ -34,6 +34,7 @@
 #include "io_expander.h"
 #include "can_node.h"
 #include "pdm_params.h"
+#include "usb_slcan.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -142,6 +143,9 @@ void MX_FREERTOS_Init(void) {
 
   osThreadDef(outputLedTask,StartOutputLedTask,osPriorityLow,0,256);
   outputLedTaskHandle =osThreadCreate(osThread(outputLedTask),NULL);
+
+  //USB virtual COM port: slcan adapter for BusWrench (static stack, not from the heap)
+  Slcan_Init();
 
   /* USER CODE END RTOS_THREADS */
 
